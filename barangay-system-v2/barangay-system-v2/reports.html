@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reports – Barangay San Jose</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebarMount"></div>
+  <div class="main-content">
+    <div id="topbarMount"></div>
+    <div class="page-content">
+
+      <div class="page-header">
+        <div><h1>📄 Report Generation</h1><p>Generate and export barangay reports</p></div>
+      </div>
+
+      <div class="grid-2">
+        <!-- REPORT TEMPLATES -->
+        <div class="card">
+          <div class="card-header"><h3>📋 Report Templates</h3></div>
+          <div class="card-body">
+            <div id="reportTemplates"></div>
+          </div>
+        </div>
+
+        <!-- GENERATE CUSTOM REPORT -->
+        <div class="card">
+          <div class="card-header"><h3>⚙️ Custom Report Settings</h3></div>
+          <div class="card-body">
+            <div class="form-group">
+              <label class="form-label">Report Type</label>
+              <select id="rptType" class="form-control">
+                <option value="announcements">Announcement Report</option>
+                <option value="notifications">Notification Report</option>
+                <option value="participation">Community Participation Report</option>
+                <option value="engagement">Resident Engagement Report</option>
+                <option value="feedback">Feedback Report</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Date From</label>
+                <input type="date" id="rptFrom" class="form-control" value="2025-06-01">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Date To</label>
+                <input type="date" id="rptTo" class="form-control" value="2025-06-30">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Filter by Purok</label>
+              <select id="rptPurok" class="form-control">
+                <option value="all">All Puroks</option>
+                <option>Purok 1</option><option>Purok 2</option>
+                <option>Purok 3</option><option>Purok 4</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Filter by Category</label>
+              <select id="rptCategory" class="form-control">
+                <option value="all">All Categories</option>
+                <option value="emergency">Emergency</option>
+                <option value="health">Health</option>
+                <option value="education">Education</option>
+                <option value="events">Events</option>
+                <option value="livelihood">Livelihood</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <button class="btn btn-primary" style="flex:1" onclick="generateReport()">📊 Generate Preview</button>
+              <button class="btn btn-accent" style="flex:1" onclick="exportPDF()">📥 Export PDF</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- REPORT PREVIEW -->
+      <div id="reportPreview" style="display:none" class="mt-2">
+        <div class="card">
+          <div class="card-header">
+            <h3 id="rptPreviewTitle">Report Preview</h3>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-ghost btn-sm" onclick="document.getElementById('reportPreview').style.display='none'">✕ Close</button>
+              <button class="btn btn-accent btn-sm" onclick="exportPDF()">📥 Export PDF</button>
+            </div>
+          </div>
+          <div class="card-body" id="rptPreviewBody"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- PDF EXPORT PRINT AREA (hidden) -->
+<div id="printArea" style="display:none"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+injectLayout('reports','Reports','Export & generate reports');
+if (!AppState.isAdmin()) window.location.href = 'dashboard.html';
+
+const templates = [
+  { id:'monthly-summary', icon:'📅', title:'Monthly Summary Report', desc:'Announcements, responses, and participation for the current month.', color:'var(--forest-mid)' },
+  { id:'announcement-reach', icon:'📢', title:'Announcement Reach Report', desc:'Detailed view of each announcement\'s reach, views, and response data.', color:'var(--warn)' },
+  { id:'participation', icon:'🙋', title:'Community Participation Report', desc:'Who attended, responded, and participated in barangay activities.', color:'var(--ok)' },
+  { id:'engagement', icon:'📊', title:'Resident Engagement Report', desc:'Purok-level engagement rates and resident activity metrics.', color:'var(--info)' },
+  { id:'feedback-report', icon:'💬', title:'Feedback & Complaints Report', desc:'All submitted feedback with status and resolution details.', color:'var(--purple)' },
+  { id:'notification-report', icon:'🔔', title:'Notification Delivery Report', desc:'Notification open rates, read rates, and delivery statistics.', color:'var(--terra)' },
+];
+
+document.getElementById('reportTemplates').innerHTML = templates.map(t => `
+  <div class="report-row" style="cursor:pointer" onclick="quickGenerate('${t.id}')"
+       onmouseover="this.style.background='var(--sand)'" onmouseout="this.style.background=''">
+    <div style="width:40px;height:40px;border-radius:10px;background:${t.color}22;display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0">${t.icon}</div>
+    <div style="flex:1">
+      <div style="font-weight:700;font-size:.88rem">${t.title}</div>
+      <div style="font-size:.75rem;color:var(--ink-lt)">${t.desc}</div>
+    </div>
+    <div style="display:flex;gap:6px">
+      <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();quickGenerate('${t.id}')">Preview</button>
+      <button class="btn btn-outline btn-sm" onclick="event.stopPropagation();exportPDF('${t.title}')">PDF</button>
+    </div>
+  </div>`).join('');
+
+function generateReport() {
+  const type = document.getElementById('rptType').value;
+  const from = document.getElementById('rptFrom').value;
+  const to = document.getElementById('rptTo').value;
+  const purok = document.getElementById('rptPurok').value;
+  const category = document.getElementById('rptCategory').value;
+
+  const titles = {
+    announcements:'Announcement Report', notifications:'Notification Report',
+    participation:'Community Participation Report', engagement:'Resident Engagement Report', feedback:'Feedback Report'
+  };
+
+  document.getElementById('rptPreviewTitle').textContent = `${titles[type]} — ${from} to ${to}`;
+  document.getElementById('rptPreviewBody').innerHTML = buildReportBody(type, from, to, purok, category);
+  document.getElementById('reportPreview').style.display = 'block';
+  document.getElementById('reportPreview').scrollIntoView({ behavior: 'smooth' });
+  showToast('Report generated!', 'success');
+}
+
+function buildReportBody(type, from, to, purok, category) {
+  const user = AppState.currentUser;
+  const a = BarangayData.analytics;
+  const anns = BarangayData.announcements.filter(x => x.status === 'published');
+  const filtAnns = category !== 'all' ? anns.filter(x => x.category === category) : anns;
+
+  let html = `
+    <div style="border:1px solid var(--border);border-radius:var(--r);padding:20px;margin-bottom:16px;background:var(--sand)" id="rptHeader">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+        <div>
+          <div style="font-size:1.1rem;font-weight:800;font-family:'DM Serif Display',serif">Barangay San Jose</div>
+          <div style="font-size:.8rem;color:var(--ink-lt)">Official Barangay Report</div>
+        </div>
+        <div style="text-align:right;font-size:.78rem;color:var(--ink-lt)">
+          <div>Generated by: <strong>${user.name}</strong></div>
+          <div>Date: <strong>${new Date().toLocaleDateString('en-PH',{year:'numeric',month:'long',day:'numeric'})}</strong></div>
+          <div>Period: <strong>${from} to ${to}</strong></div>
+        </div>
+      </div>
+    </div>`;
+
+  if (type === 'announcements') {
+    html += `
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
+        <div style="padding:14px;background:var(--mint);border-radius:8px;text-align:center"><div style="font-size:1.4rem;font-weight:800;color:var(--forest-mid)">${filtAnns.length}</div><div style="font-size:.72rem;font-weight:700;color:var(--ink-lt)">TOTAL</div></div>
+        <div style="padding:14px;background:var(--ok-lt);border-radius:8px;text-align:center"><div style="font-size:1.4rem;font-weight:800;color:var(--ok)">${filtAnns.reduce((s,a)=>s+a.views,0)}</div><div style="font-size:.72rem;font-weight:700;color:var(--ink-lt)">TOTAL VIEWS</div></div>
+        <div style="padding:14px;background:var(--info-lt);border-radius:8px;text-align:center"><div style="font-size:1.4rem;font-weight:800;color:var(--info)">${filtAnns.reduce((s,a)=>s+Utils.totalResponses(a),0)}</div><div style="font-size:.72rem;font-weight:700;color:var(--ink-lt)">RESPONSES</div></div>
+        <div style="padding:14px;background:var(--terra-lt);border-radius:8px;text-align:center"><div style="font-size:1.4rem;font-weight:800;color:var(--warn)">${a.avgReadRate}%</div><div style="font-size:.72rem;font-weight:700;color:var(--ink-lt)">READ RATE</div></div>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Title</th><th>Category</th><th>Date</th><th>Views</th><th>Responses</th><th>Attending</th></tr></thead>
+        <tbody>${filtAnns.map(x => {
+          const cat = Utils.getCategoryMeta(x.category);
+          return `<tr><td><strong>${x.title}</strong></td><td>${cat.icon} ${cat.label}</td><td>${Utils.formatDate(x.date)}</td>
+            <td>${x.views}</td><td>${Utils.totalResponses(x)}</td><td style="color:var(--ok);font-weight:700">${x.responses.willAttend}</td></tr>`;
+        }).join('')}</tbody>
+      </table></div>`;
+  } else if (type === 'participation') {
+    const allResp = BarangayData.responses;
+    html += `
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
+        <div style="padding:14px;background:var(--mint);border-radius:8px;text-align:center"><div style="font-size:1.4rem;font-weight:800;color:var(--forest-mid)">${allResp.length}</div><div style="font-size:.72rem;font-weight:700;color:var(--ink-lt)">TOTAL RESPONSES</div></div>
+        <div style="padding:14px;background:var(--ok-lt);border-radius:8px;text-align:center"><div style="font-size:1.4rem;font-weight:800;color:var(--ok)">${allResp.filter(r=>r.response==='willAttend').length}</div><div style="font-size:.72rem;font-weight:700;color:var(--ink-lt)">ATTENDING</div></div>
+        <div style="padding:14px;background:var(--info-lt);border-radius:8px;text-align:center"><div style="font-size:1.4rem;font-weight:800;color:var(--info)">${allResp.filter(r=>r.response==='acknowledged').length}</div><div style="font-size:.72rem;font-weight:700;color:var(--ink-lt)">ACKNOWLEDGED</div></div>
+        <div style="padding:14px;background:var(--terra-lt);border-radius:8px;text-align:center"><div style="font-size:1.4rem;font-weight:800;color:var(--warn)">${allResp.filter(r=>r.response==='interested').length}</div><div style="font-size:.72rem;font-weight:700;color:var(--ink-lt)">INTERESTED</div></div>
+      </div>
+      <h4 style="font-weight:700;margin-bottom:12px">Purok Participation Breakdown</h4>
+      ${a.purokEngagement.map(p => `
+        <div style="display:flex;align-items:center;gap:14px;margin-bottom:12px">
+          <div style="min-width:70px;font-weight:700;font-size:.84rem">${p.purok}</div>
+          <div style="flex:1"><div class="progress-bar" style="height:10px">
+            <div class="progress-fill" style="width:${p.rate}%;background:${p.rate>=75?'var(--ok)':p.rate>=60?'var(--warn)':'var(--danger)'}"></div>
+          </div></div>
+          <div style="font-weight:700;color:${p.rate>=75?'var(--ok)':p.rate>=60?'var(--warn)':'var(--danger)'};min-width:45px;text-align:right">${p.rate}%</div>
+          <div style="font-size:.75rem;color:var(--ink-lt)">${p.active}/${p.residents}</div>
+        </div>`).join('')}`;
+  } else if (type === 'engagement') {
+    html += `
+      <h4 style="font-weight:700;margin-bottom:12px">Resident Engagement Summary</h4>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Purok</th><th>Total Residents</th><th>Active Residents</th><th>Engagement Rate</th><th>Status</th></tr></thead>
+        <tbody>${a.purokEngagement.map(p => `
+          <tr>
+            <td><strong>${p.purok}</strong></td><td>${p.residents}</td><td>${p.active}</td>
+            <td style="font-weight:700;color:${p.rate>=75?'var(--ok)':p.rate>=60?'var(--warn)':'var(--danger)'}">${p.rate}%</td>
+            <td><span class="status-badge ${p.rate>=75?'status-active':p.rate>=60?'status-pending':'status-draft'}">${p.rate>=75?'High':p.rate>=60?'Medium':'Low'}</span></td>
+          </tr>`).join('')}
+        </tbody>
+      </table></div>`;
+  } else if (type === 'feedback') {
+    const fb = BarangayData.feedback;
+    html += `
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
+        <div style="padding:14px;background:var(--mint);border-radius:8px;text-align:center"><div style="font-size:1.4rem;font-weight:800;color:var(--forest-mid)">${fb.length}</div><div style="font-size:.72rem;font-weight:700;color:var(--ink-lt)">TOTAL</div></div>
+        <div style="padding:14px;background:var(--terra-lt);border-radius:8px;text-align:center"><div style="font-size:1.4rem;font-weight:800;color:var(--warn)">${fb.filter(f=>f.status==='pending').length}</div><div style="font-size:.72rem;font-weight:700;color:var(--ink-lt)">PENDING</div></div>
+        <div style="padding:14px;background:var(--info-lt);border-radius:8px;text-align:center"><div style="font-size:1.4rem;font-weight:800;color:var(--info)">${fb.filter(f=>f.status==='in_progress').length}</div><div style="font-size:.72rem;font-weight:700;color:var(--ink-lt)">IN PROGRESS</div></div>
+        <div style="padding:14px;background:var(--ok-lt);border-radius:8px;text-align:center"><div style="font-size:1.4rem;font-weight:800;color:var(--ok)">${fb.filter(f=>f.status==='resolved').length}</div><div style="font-size:.72rem;font-weight:700;color:var(--ink-lt)">RESOLVED</div></div>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Type</th><th>Subject</th><th>Date</th><th>Status</th><th>Replied</th></tr></thead>
+        <tbody>${fb.map(f => `
+          <tr>
+            <td><span class="feedback-type ${f.type}">${f.type==='suggestion'?'💡 Suggestion':'⚠️ Complaint'}</span></td>
+            <td style="max-width:200px"><strong>${f.subject}</strong></td>
+            <td style="white-space:nowrap">${Utils.formatDate(f.date)}</td>
+            <td><span class="status-badge status-${f.status}">${f.status.replace('_',' ')}</span></td>
+            <td>${f.adminReply ? '<span style="color:var(--ok);font-weight:700">✅ Yes</span>' : '<span style="color:var(--danger)">✗ No</span>'}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table></div>`;
+  } else {
+    html += `<div style="padding:20px;text-align:center;color:var(--ink-lt)">Report data for "${type}" loaded. ${anns.length} records found.</div>`;
+  }
+
+  html += `<div style="margin-top:20px;padding-top:12px;border-top:1px solid var(--border);font-size:.75rem;color:var(--ink-lt);text-align:center">
+    This report was generated by the Barangay San Jose Information & Community Response Tracking System. Confidential document for barangay use only.
+  </div>`;
+  return html;
+}
+
+function quickGenerate(templateId) {
+  const type = templateId.includes('announcement') ? 'announcements' :
+    templateId.includes('participation') ? 'participation' :
+    templateId.includes('engagement') ? 'engagement' :
+    templateId.includes('feedback') ? 'feedback' : 'announcements';
+  document.getElementById('rptType').value = type;
+  generateReport();
+}
+
+function exportPDF(title) {
+  const reportEl = document.getElementById('rptPreviewBody');
+  if (!reportEl || !reportEl.innerHTML) { generateReport(); }
+
+  const rptTitle = title || document.getElementById('rptPreviewTitle').textContent;
+  const printWin = window.open('', '_blank');
+  printWin.document.write(`<!DOCTYPE html><html><head>
+    <title>${rptTitle}</title>
+    <link rel="stylesheet" href="${window.location.origin}/css/style.css">
+    <style>
+      body { padding: 30px; font-family: 'Nunito', sans-serif; background: white; }
+      @media print { @page { margin: 1in; } }
+    </style>
+  </head><body>
+    <h1 style="font-family:serif;color:#1a4b8c;margin-bottom:4px">${rptTitle}</h1>
+    <p style="color:#666;font-size:13px;margin-bottom:20px">Barangay San Jose Official Report</p>
+    ${document.getElementById('rptPreviewBody')?.innerHTML || ''}
+    <script>window.onload=()=>window.print()<\/script>
+  </body></html>`);
+  printWin.document.close();
+  showToast('Opening print dialog...', 'success');
+}
+</script>
+</body>
+</html>

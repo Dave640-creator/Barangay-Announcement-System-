@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alert Management – Barangay San Jose</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebarMount"></div>
+  <div class="main-content">
+    <div id="topbarMount"></div>
+    <div class="page-content">
+
+      <div class="page-header">
+        <div><h1>🔔 Alert Management</h1><p>Send targeted alerts by role, category, or purok</p></div>
+        <button class="btn btn-primary" onclick="openModal('sendAlertModal')">+ Send New Alert</button>
+      </div>
+
+      <!-- STATS -->
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-icon red">🚨</div><div><div class="stat-value">3</div><div class="stat-label">Critical Alerts</div><div class="stat-change down">Active</div></div></div>
+        <div class="stat-card"><div class="stat-icon orange">🔔</div><div><div class="stat-value">12</div><div class="stat-label">Sent This Month</div><div class="stat-change up">↑ 4 vs last month</div></div></div>
+        <div class="stat-card"><div class="stat-icon blue">👥</div><div><div class="stat-value">850</div><div class="stat-label">Total Recipients</div></div></div>
+        <div class="stat-card"><div class="stat-icon green">✅</div><div><div class="stat-value">84%</div><div class="stat-label">Avg. Open Rate</div></div></div>
+      </div>
+
+      <div class="grid-2">
+        <!-- ALERT HISTORY -->
+        <div class="card">
+          <div class="card-header"><h3>📋 Alert History</h3>
+            <select class="form-control filter-select" id="filterAlertPriority" onchange="renderAlertHistory()" style="width:auto">
+              <option value="">All Priorities</option>
+              <option value="critical">Critical</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+          <div class="card-body" id="alertHistoryList"></div>
+        </div>
+
+        <!-- ROLE-BASED TARGETING -->
+        <div>
+          <div class="card mb-2">
+            <div class="card-header"><h3>🎯 Role-Based Targeting</h3></div>
+            <div class="card-body">
+              <p style="font-size:.84rem;color:var(--ink-lt);margin-bottom:14px">Send targeted alerts to specific resident groups:</p>
+              <div id="roleTargetList"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3>📊 Alert Distribution</h3></div>
+            <div class="card-body">
+              <div id="alertDistChart"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- SEND ALERT MODAL -->
+<div class="modal-overlay" id="sendAlertModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h2>📣 Send New Alert</h2>
+      <button class="modal-close" onclick="closeModal('sendAlertModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Alert Title *</label>
+        <input type="text" id="alertTitle" class="form-control" placeholder="e.g., Vaccination Drive Reminder">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Alert Message *</label>
+        <textarea id="alertMessage" class="form-control" rows="4" placeholder="Write your alert message here..."></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Alert Category *</label>
+          <select id="alertCategory" class="form-control">
+            <option value="general">📢 General</option>
+            <option value="emergency">🚨 Emergency</option>
+            <option value="health">🏥 Health</option>
+            <option value="education">📚 Education</option>
+            <option value="livelihood">💼 Livelihood</option>
+            <option value="events">🎉 Events</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Priority Level *</label>
+          <select id="alertPriority" class="form-control">
+            <option value="low">🔵 Low</option>
+            <option value="medium" selected>🟡 Medium</option>
+            <option value="high">🟠 High</option>
+            <option value="critical">🔴 Critical (Emergency)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">🎯 Target Recipients *</label>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px" id="recipientCheckboxes">
+          <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;font-size:.84rem;font-weight:600;transition:var(--t)" class="recipient-check-wrap">
+            <input type="checkbox" value="all" id="chk-all" onchange="handleAllCheck(this)"> 👥 All Residents
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;font-size:.84rem;font-weight:600" class="recipient-check-wrap">
+            <input type="checkbox" value="captain"> 👑 Captain
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;font-size:.84rem;font-weight:600" class="recipient-check-wrap">
+            <input type="checkbox" value="secretary"> 📋 Secretary
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;font-size:.84rem;font-weight:600" class="recipient-check-wrap">
+            <input type="checkbox" value="staff"> 👷 Staff
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;font-size:.84rem;font-weight:600" class="recipient-check-wrap">
+            <input type="checkbox" value="sk"> 🌟 SK Officials
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;font-size:.84rem;font-weight:600" class="recipient-check-wrap">
+            <input type="checkbox" value="senior"> 👴 Senior Citizens
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;font-size:.84rem;font-weight:600" class="recipient-check-wrap">
+            <input type="checkbox" value="resident"> 👤 Residents
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;font-size:.84rem;font-weight:600" class="recipient-check-wrap">
+            <input type="checkbox" value="pwd"> ♿ PWD
+          </label>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Target Purok</label>
+          <select id="alertPurok" class="form-control">
+            <option value="all">All Puroks</option>
+            <option value="Purok 1">Purok 1</option>
+            <option value="Purok 2">Purok 2</option>
+            <option value="Purok 3">Purok 3</option>
+            <option value="Purok 4">Purok 4</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Alert Expiry Date</label>
+          <input type="date" id="alertExpiry" class="form-control">
+        </div>
+      </div>
+
+      <div id="recipientPreview" style="background:var(--mint);border-radius:var(--r-sm);padding:12px;font-size:.84rem;color:var(--forest-mid);font-weight:600;display:none">
+        <span>📣 </span><span id="previewText"></span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('sendAlertModal')">Cancel</button>
+      <button class="btn btn-warning" onclick="sendAlert('scheduled')">📅 Schedule</button>
+      <button class="btn btn-primary" onclick="sendAlert('now')">📣 Send Now</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+injectLayout('alerts','Alert Management','Send role-based notifications');
+
+// Redirect non-admins
+if (!AppState.isAdmin()) { window.location.href = 'dashboard.html'; }
+
+// Mock alert history
+const alertHistory = [
+  { id:1, title:'Typhoon Alert Signal No. 1', category:'emergency', priority:'critical', recipients:'All Residents', sent:498, opened:490, date:'2025-06-05 06:00', expiry:'2025-06-07' },
+  { id:2, title:'Free Vaccination – Senior Citizens', category:'health', priority:'high', recipients:'Senior Citizens', sent:215, opened:180, date:'2025-06-08 09:30', expiry:'2025-06-21' },
+  { id:3, title:'Barangay Clean-Up Drive', category:'events', priority:'high', recipients:'All Residents', sent:500, opened:420, date:'2025-06-10 08:00', expiry:'2025-06-16' },
+  { id:4, title:'Internal Meeting – Officials', category:'general', priority:'high', recipients:'Officials Only', sent:6, opened:6, date:'2025-06-12 07:00', expiry:'2025-06-14' },
+  { id:5, title:'SK Youth Leadership Summit', category:'education', priority:'medium', recipients:'SK Members + Youth', sent:89, opened:75, date:'2025-06-09 10:00', expiry:'2025-06-26' },
+];
+
+const roleGroups = [
+  { icon:'👥', label:'All Residents', count:850, color:'var(--forest-mid)', desc:'Broadcast to entire barangay', key:'all' },
+  { icon:'👑', label:'Barangay Officials', count:3, color:'var(--terra)', desc:'Captain, Secretary, Staff', key:'officials' },
+  { icon:'🌟', label:'SK Members', count:42, color:'var(--purple)', desc:'Youth Council members', key:'sk' },
+  { icon:'👴', label:'Senior Citizens', count:128, color:'var(--ok)', desc:'Ages 60 and above', key:'senior' },
+  { icon:'♿', label:'PWD Residents', count:35, color:'var(--info)', desc:'Persons with disability', key:'pwd' },
+  { icon:'💼', label:'Livelihood Program', count:95, color:'var(--warn)', desc:'Enrolled beneficiaries', key:'livelihood' },
+];
+
+function renderAlertHistory() {
+  const pf = document.getElementById('filterAlertPriority').value;
+  const items = pf ? alertHistory.filter(a => a.priority === pf) : alertHistory;
+  const cats = { emergency:'🚨', health:'🏥', education:'📚', events:'🎉', general:'📢', livelihood:'💼' };
+  document.getElementById('alertHistoryList').innerHTML = items.map(a => {
+    const openRate = Math.round((a.opened/a.sent)*100);
+    return `<div style="padding:14px 0;border-bottom:1px solid var(--sand);display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
+        <div style="flex:1">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
+            <span>${cats[a.category]||'📢'}</span>
+            <span style="font-weight:700;font-size:.88rem">${a.title}</span>
+            <span class="badge badge-${a.category==='emergency'?'emergency':a.priority==='critical'?'emergency':a.priority==='high'?'warning':'info'}">${a.priority.toUpperCase()}</span>
+          </div>
+          <div style="font-size:.75rem;color:var(--ink-lt)">📅 ${a.date} • 🎯 ${a.recipients} • ⏰ Expires: ${a.expiry}</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="resendAlert('${a.title}')">↺ Resend</button>
+      </div>
+      <div style="display:flex;gap:16px;font-size:.78rem">
+        <span>📤 Sent: <strong>${a.sent}</strong></span>
+        <span>👁️ Opened: <strong>${a.opened}</strong></span>
+        <span style="color:${openRate>=80?'var(--ok)':openRate>=60?'var(--warn)':'var(--danger)'}">📊 ${openRate}% open rate</span>
+        <div style="flex:1"><div class="progress-bar" style="margin-top:3px"><div class="progress-fill" style="width:${openRate}%;background:${openRate>=80?'var(--ok)':openRate>=60?'var(--warn)':'var(--danger)'}"></div></div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderRoleTargets() {
+  document.getElementById('roleTargetList').innerHTML = roleGroups.map(r => `
+    <div style="display:flex;align-items:center;gap:12px;padding:12px;border:1.5px solid var(--border);border-radius:var(--r-sm);margin-bottom:8px;cursor:pointer;transition:var(--t)"
+         onmouseover="this.style.borderColor='${r.color}';this.style.background='var(--sand)'" 
+         onmouseout="this.style.borderColor='var(--border)';this.style.background=''"
+         onclick="quickAlert('${r.label}','${r.key}')">
+      <div style="width:40px;height:40px;border-radius:10px;background:${r.color}22;display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0">${r.icon}</div>
+      <div style="flex:1">
+        <div style="font-weight:700;font-size:.88rem">${r.label}</div>
+        <div style="font-size:.75rem;color:var(--ink-lt)">${r.desc} • ${r.count} recipients</div>
+      </div>
+      <button class="btn btn-sm" style="background:${r.color};color:#fff;white-space:nowrap">Send Alert →</button>
+    </div>
+  `).join('');
+}
+
+function renderDistChart() {
+  const cats = [
+    { label:'Emergency', count:5, color:'var(--danger)' },
+    { label:'Health', count:12, color:'var(--ok)' },
+    { label:'Events', count:10, color:'var(--purple)' },
+    { label:'Education', count:8, color:'var(--info)' },
+    { label:'General', count:7, color:'var(--terra)' },
+  ];
+  const max = Math.max(...cats.map(c=>c.count));
+  document.getElementById('alertDistChart').innerHTML = `
+    <div class="bar-chart" style="height:120px">${cats.map(c => `
+      <div class="bar-group">
+        <div class="bar-val">${c.count}</div>
+        <div class="bar" style="height:${Math.round(c.count/max*100)}px;background:${c.color}"></div>
+        <div class="bar-label">${c.label.substring(0,3)}</div>
+      </div>`).join('')}
+    </div>
+    <div class="legend" style="margin-top:10px">
+      ${cats.map(c => `<div class="legend-item"><div class="legend-dot" style="background:${c.color}"></div>${c.label}</div>`).join('')}
+    </div>`;
+}
+
+function quickAlert(label, key) {
+  document.getElementById('alertTitle').value = `Alert for ${label}`;
+  document.querySelectorAll('#recipientCheckboxes input[type=checkbox]').forEach(cb => cb.checked = cb.value === key);
+  updatePreview();
+  openModal('sendAlertModal');
+}
+
+function handleAllCheck(cb) {
+  if (cb.checked) {
+    document.querySelectorAll('#recipientCheckboxes input[type=checkbox]').forEach(c => { if(c !== cb) c.checked = false; });
+  }
+  updatePreview();
+}
+
+function updatePreview() {
+  const checks = Array.from(document.querySelectorAll('#recipientCheckboxes input:checked')).map(c => c.value);
+  const purok = document.getElementById('alertPurok').value;
+  const preview = document.getElementById('recipientPreview');
+  if (checks.length > 0) {
+    const total = checks.includes('all') ? 850 : checks.length * 120;
+    document.getElementById('previewText').textContent = `This alert will reach approximately ${total} recipients (${checks.join(', ')}) ${purok !== 'all' ? `in ${purok}` : 'across all puroks'}.`;
+    preview.style.display = 'block';
+  } else {
+    preview.style.display = 'none';
+  }
+}
+
+document.querySelectorAll('#recipientCheckboxes input').forEach(cb => cb.addEventListener('change', updatePreview));
+document.getElementById('alertPurok').addEventListener('change', updatePreview);
+
+function sendAlert(timing) {
+  const title = document.getElementById('alertTitle').value.trim();
+  const message = document.getElementById('alertMessage').value.trim();
+  const checks = Array.from(document.querySelectorAll('#recipientCheckboxes input:checked'));
+  if (!title || !message) { showToast('Title and message are required.', 'danger'); return; }
+  if (!checks.length) { showToast('Please select at least one recipient group.', 'danger'); return; }
+
+  const category = document.getElementById('alertCategory').value;
+  const priority = document.getElementById('alertPriority').value;
+  const recipients = checks.map(c=>c.value).join(', ');
+  const sent = checks.some(c=>c.value==='all') ? 850 : checks.length * 120;
+
+  alertHistory.unshift({ id: Date.now(), title, category, priority, recipients, sent, opened: 0, date: new Date().toLocaleString(), expiry: document.getElementById('alertExpiry').value || 'No expiry' });
+
+  // Also add as notification for current user
+  BarangayData.notifications.push({
+    id: Date.now()+1, userId: AppState.currentUser.id, title: `Alert Sent: ${title}`, message: `Your alert to ${recipients} was sent to ~${sent} recipients.`,
+    type: category, read: false, priority, date: new Date().toLocaleString()
+  });
+
+  closeModal('sendAlertModal');
+  renderAlertHistory();
+  showToast(timing === 'now' ? `✅ Alert sent to ~${sent} recipients!` : '📅 Alert scheduled!', 'success');
+}
+
+function resendAlert(title) {
+  showToast(`Resending: "${title}"`, 'info');
+  setTimeout(() => showToast('Alert resent successfully!', 'success'), 1200);
+}
+
+renderAlertHistory();
+renderRoleTargets();
+renderDistChart();
+</script>
+</body>
+</html>

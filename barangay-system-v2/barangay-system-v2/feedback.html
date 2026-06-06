@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Feedback – Barangay San Jose</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebarMount"></div>
+  <div class="main-content">
+    <div id="topbarMount"></div>
+    <div class="page-content">
+
+      <div class="page-header">
+        <div><h1>💬 Feedback Center</h1><p>Submit suggestions, complaints, and track their status</p></div>
+        <button class="btn btn-primary" onclick="openModal('submitFeedbackModal')">+ Submit Feedback</button>
+      </div>
+
+      <div class="stats-grid" id="feedbackStats"></div>
+
+      <!-- TABS -->
+      <div class="tabs" id="fbTabs">
+        <button class="tab active" data-tab="fb-mine" onclick="switchTab('fbTabs','fb-mine');renderMyFeedback()">My Feedback</button>
+        <button class="tab admin-only" style="display:none" data-tab="fb-all" onclick="switchTab('fbTabs','fb-all');renderAllFeedback()">All Feedback</button>
+      </div>
+
+      <div class="tab-content active" id="fb-mine"><div id="myFeedbackList"></div></div>
+      <div class="tab-content" id="fb-all"><div id="allFeedbackList"></div></div>
+
+    </div>
+  </div>
+</div>
+
+<!-- SUBMIT FEEDBACK MODAL -->
+<div class="modal-overlay" id="submitFeedbackModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>📝 Submit Feedback</h2>
+      <button class="modal-close" onclick="closeModal('submitFeedbackModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Feedback Type *</label>
+        <div style="display:flex;gap:10px">
+          <label style="flex:1;display:flex;align-items:center;gap:8px;padding:12px;border:1.5px solid var(--border);border-radius:var(--r-sm);cursor:pointer" id="lbl-suggestion">
+            <input type="radio" name="fbType" value="suggestion" id="rb-suggestion" onchange="selectFbType('suggestion')"> 💡 Suggestion
+          </label>
+          <label style="flex:1;display:flex;align-items:center;gap:8px;padding:12px;border:1.5px solid var(--border);border-radius:var(--r-sm);cursor:pointer" id="lbl-complaint">
+            <input type="radio" name="fbType" value="complaint" id="rb-complaint" onchange="selectFbType('complaint')"> ⚠️ Complaint
+          </label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Subject *</label>
+        <input type="text" id="fbSubject" class="form-control" placeholder="Brief description of your feedback">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Message *</label>
+        <textarea id="fbMessage" class="form-control" rows="5" placeholder="Provide details about your suggestion or complaint..."></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Related Area / Location</label>
+        <select id="fbArea" class="form-control">
+          <option value="">General / Not specific</option>
+          <option>Purok 1</option><option>Purok 2</option>
+          <option>Purok 3</option><option>Purok 4</option>
+          <option>Barangay Hall</option><option>Health Center</option>
+          <option>Basketball Court</option><option>Road / Street</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('submitFeedbackModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitFeedback()">Submit Feedback →</button>
+    </div>
+  </div>
+</div>
+
+<!-- REPLY MODAL (admin) -->
+<div class="modal-overlay" id="replyModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>💬 Reply to Feedback</h2>
+      <button class="modal-close" onclick="closeModal('replyModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="replyFeedbackPreview" style="background:var(--sand);border-radius:var(--r-sm);padding:14px;margin-bottom:16px;font-size:.85rem"></div>
+      <input type="hidden" id="replyFbId">
+      <div class="form-group">
+        <label class="form-label">Status Update</label>
+        <select id="replyStatus" class="form-control">
+          <option value="pending">Pending</option>
+          <option value="in_progress">In Progress</option>
+          <option value="resolved">Resolved</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Admin Reply *</label>
+        <textarea id="replyText" class="form-control" rows="4" placeholder="Write your response to this feedback..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('replyModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveReply()">Send Reply</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+injectLayout('feedback','Feedback Center','Community suggestions & complaints');
+
+const user = AppState.currentUser;
+const isAdmin = AppState.isAdmin();
+let selectedFbType = 'suggestion';
+
+function selectFbType(type) {
+  selectedFbType = type;
+  document.getElementById('lbl-suggestion').style.borderColor = type === 'suggestion' ? 'var(--info)' : 'var(--border)';
+  document.getElementById('lbl-suggestion').style.background = type === 'suggestion' ? 'var(--info-lt)' : '';
+  document.getElementById('lbl-complaint').style.borderColor = type === 'complaint' ? 'var(--danger)' : 'var(--border)';
+  document.getElementById('lbl-complaint').style.background = type === 'complaint' ? 'var(--danger-lt)' : '';
+}
+
+function renderStats() {
+  const fb = BarangayData.feedback;
+  const mine = fb.filter(f => f.userId === user.id);
+  const target = isAdmin ? fb : mine;
+  document.getElementById('feedbackStats').innerHTML = `
+    <div class="stat-card"><div class="stat-icon blue">📝</div><div><div class="stat-value">${target.length}</div><div class="stat-label">${isAdmin?'Total':'My'} Feedback</div></div></div>
+    <div class="stat-card"><div class="stat-icon orange">⏳</div><div><div class="stat-value">${target.filter(f=>f.status==='pending').length}</div><div class="stat-label">Pending</div></div></div>
+    <div class="stat-card"><div class="stat-icon blue">🔄</div><div><div class="stat-value">${target.filter(f=>f.status==='in_progress').length}</div><div class="stat-label">In Progress</div></div></div>
+    <div class="stat-card"><div class="stat-icon green">✅</div><div><div class="stat-value">${target.filter(f=>f.status==='resolved').length}</div><div class="stat-label">Resolved</div></div></div>`;
+}
+
+function feedbackCard(f, showUser = false) {
+  const u = BarangayData.users.find(x => x.id === f.userId);
+  const statusColors = { pending:'var(--warn)', in_progress:'var(--info)', resolved:'var(--ok)' };
+  const statusLabels = { pending:'⏳ Pending', in_progress:'🔄 In Progress', resolved:'✅ Resolved' };
+  return `<div class="feedback-card" id="fb-${f.id}">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <div style="flex:1">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          ${showUser ? `<div class="avatar avatar-sm" style="background:var(--mint);color:var(--forest-mid)">${u?.avatar||'?'}</div><span style="font-weight:700;font-size:.84rem">${u?.name||'Unknown'}</span>•` : ''}
+          <span class="feedback-type ${f.type}">${f.type === 'suggestion' ? '💡 Suggestion' : '⚠️ Complaint'}</span>
+          <span style="font-size:.75rem;color:var(--ink-lt)">📅 ${Utils.formatDate(f.date)}</span>
+        </div>
+        <h3 style="font-size:.95rem;font-weight:700;margin-bottom:6px">${f.subject}</h3>
+        <p style="font-size:.84rem;color:var(--ink-lt);line-height:1.6">${f.message}</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+        <span class="status-badge status-${f.status}">${statusLabels[f.status]}</span>
+        ${isAdmin ? `<button class="btn btn-outline btn-sm" onclick="openReplyModal(${f.id})">💬 Reply</button>
+        <button class="btn btn-ghost btn-sm" onclick="deleteFeedback(${f.id})" style="color:var(--danger)">🗑️</button>` : ''}
+      </div>
+    </div>
+    ${f.adminReply ? `<div class="feedback-reply">
+      <div style="font-size:.72rem;font-weight:700;color:var(--warn);margin-bottom:4px">🏛️ BARANGAY RESPONSE</div>
+      ${f.adminReply}
+    </div>` : ''}
+  </div>`;
+}
+
+function renderMyFeedback() {
+  const mine = BarangayData.feedback.filter(f => f.userId === user.id);
+  const el = document.getElementById('myFeedbackList');
+  if (!mine.length) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">💬</div><h3>No feedback submitted</h3>
+      <p>Share your suggestions or report concerns to the barangay.</p>
+      <button class="btn btn-primary mt-2" onclick="openModal('submitFeedbackModal')">+ Submit Feedback</button></div>`;
+    return;
+  }
+  el.innerHTML = mine.map(f => feedbackCard(f, false)).join('');
+}
+
+function renderAllFeedback() {
+  if (!isAdmin) return;
+  const el = document.getElementById('allFeedbackList');
+
+  // Filter controls
+  el.innerHTML = `
+    <div class="search-bar">
+      <select class="form-control filter-select" id="fbFilterStatus" onchange="refreshAllFeedback()">
+        <option value="">All Status</option>
+        <option value="pending">Pending</option>
+        <option value="in_progress">In Progress</option>
+        <option value="resolved">Resolved</option>
+      </select>
+      <select class="form-control filter-select" id="fbFilterType" onchange="refreshAllFeedback()">
+        <option value="">All Types</option>
+        <option value="suggestion">Suggestions</option>
+        <option value="complaint">Complaints</option>
+      </select>
+    </div>
+    <div id="allFbItems"></div>`;
+  refreshAllFeedback();
+}
+
+function refreshAllFeedback() {
+  const st = document.getElementById('fbFilterStatus')?.value || '';
+  const tp = document.getElementById('fbFilterType')?.value || '';
+  let items = BarangayData.feedback;
+  if (st) items = items.filter(f => f.status === st);
+  if (tp) items = items.filter(f => f.type === tp);
+  const el = document.getElementById('allFbItems');
+  if (el) el.innerHTML = items.length ? items.map(f => feedbackCard(f, true)).join('') :
+    `<div class="empty-state"><div class="empty-icon">💬</div><h3>No feedback found</h3></div>`;
+}
+
+function submitFeedback() {
+  const subject = document.getElementById('fbSubject').value.trim();
+  const message = document.getElementById('fbMessage').value.trim();
+  if (!selectedFbType) { showToast('Please select feedback type.', 'danger'); return; }
+  if (!subject || !message) { showToast('Subject and message are required.', 'danger'); return; }
+
+  BarangayData.feedback.unshift({
+    id: Date.now(), userId: user.id, type: selectedFbType, subject, message,
+    status: 'pending', date: new Date().toISOString().split('T')[0], adminReply: null
+  });
+
+  document.getElementById('fbSubject').value = '';
+  document.getElementById('fbMessage').value = '';
+  document.getElementById('fbArea').value = '';
+  closeModal('submitFeedbackModal');
+  renderMyFeedback();
+  renderStats();
+  showToast('Feedback submitted successfully!', 'success');
+}
+
+function openReplyModal(id) {
+  const f = BarangayData.feedback.find(x => x.id === id);
+  if (!f) return;
+  document.getElementById('replyFbId').value = id;
+  document.getElementById('replyStatus').value = f.status;
+  document.getElementById('replyText').value = f.adminReply || '';
+  document.getElementById('replyFeedbackPreview').innerHTML = `
+    <strong>${f.subject}</strong><br>
+    <span style="color:var(--ink-lt)">${f.message}</span>`;
+  openModal('replyModal');
+}
+
+function saveReply() {
+  const id = parseInt(document.getElementById('replyFbId').value);
+  const reply = document.getElementById('replyText').value.trim();
+  const status = document.getElementById('replyStatus').value;
+  if (!reply) { showToast('Reply message is required.', 'danger'); return; }
+  const f = BarangayData.feedback.find(x => x.id === id);
+  if (f) { f.adminReply = reply; f.status = status; }
+  closeModal('replyModal');
+  refreshAllFeedback();
+  renderStats();
+  showToast('Reply sent to resident.', 'success');
+}
+
+function deleteFeedback(id) {
+  confirmAction('Delete this feedback?', () => {
+    const idx = BarangayData.feedback.findIndex(f => f.id === id);
+    if (idx >= 0) BarangayData.feedback.splice(idx, 1);
+    refreshAllFeedback(); renderMyFeedback(); renderStats();
+    showToast('Feedback deleted.', 'info');
+  });
+}
+
+renderStats();
+renderMyFeedback();
+</script>
+</body>
+</html>

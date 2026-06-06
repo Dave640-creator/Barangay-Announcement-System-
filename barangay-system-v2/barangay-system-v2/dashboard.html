@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Dashboard – Barangay San Jose</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebarMount"></div>
+  <div class="main-content">
+    <div id="topbarMount"></div>
+    <div class="page-content" id="pageContent"></div>
+  </div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+injectLayout('dashboard','Dashboard','Overview');
+
+const user  = AppState.currentUser;
+const isAdm = AppState.isAdmin();
+const ann   = BarangayData.announcements;
+const notifs= AppState.getUserNotifications();
+const resps = AppState.getUserResponses();
+const a     = BarangayData.analytics;
+
+const hour = new Date().getHours();
+const greet= hour<12?'Good morning':hour<18?'Good afternoon':'Good evening';
+const roleMeta = Utils.getRoleMeta(user.role);
+
+const recentAnn = ann.filter(x=>x.status==='published'&&!x.archived).slice(0,5);
+const emergAnn  = ann.filter(x=>x.category==='emergency'&&x.status==='published'&&!x.archived);
+const published = ann.filter(x=>x.status==='published').length;
+const unread    = AppState.getUnreadCount();
+
+// emergency banners
+let emergHTML='';
+emergAnn.forEach(e=>{
+  emergHTML+=`<div class="alert-banner danger">
+    <span>🚨</span>
+    <div><strong>${e.title}</strong><br><span style="font-size:.78rem;opacity:.85">${e.content.substring(0,100)}…</span></div>
+    <button class="btn btn-danger btn-sm" style="margin-left:auto;white-space:nowrap" onclick="window.location.href='announcements.html'">View</button>
+  </div>`;
+});
+
+// stats
+let statsHTML='';
+if(isAdm){
+  const pending=BarangayData.users.filter(u=>!u.verified).length;
+  statsHTML=`
+    <div class="stat-card"><div class="stat-icon green">👥</div><div><div class="stat-value">${a.totalResidents}</div><div class="stat-label">Total Residents</div><div class="stat-change up">↑ Active community</div></div></div>
+    <div class="stat-card"><div class="stat-icon terra">📢</div><div><div class="stat-value">${published}</div><div class="stat-label">Live Announcements</div><div class="stat-change up">↑ ${a.thisMonthAnnouncements} this month</div></div></div>
+    <div class="stat-card"><div class="stat-icon gold">📬</div><div><div class="stat-value">${a.totalNotificationsSent.toLocaleString()}</div><div class="stat-label">Notifications Sent</div></div></div>
+    <div class="stat-card"><div class="stat-icon blue">📊</div><div><div class="stat-value">${a.avgReadRate}%</div><div class="stat-label">Avg. Read Rate</div><div class="stat-change up">↑ 2.1% vs last period</div></div></div>
+    <div class="stat-card"><div class="stat-icon purple">✅</div><div><div class="stat-value">${a.avgParticipationRate}%</div><div class="stat-label">Participation Rate</div></div></div>
+    ${pending>0?`<div class="stat-card"><div class="stat-icon red">⏳</div><div><div class="stat-value">${pending}</div><div class="stat-label">Pending Verifications</div><div class="stat-change down">Needs action</div></div></div>`:''}`;
+}else{
+  statsHTML=`
+    <div class="stat-card"><div class="stat-icon terra">📢</div><div><div class="stat-value">${published}</div><div class="stat-label">Active Announcements</div></div></div>
+    <div class="stat-card"><div class="stat-icon red">🔔</div><div><div class="stat-value">${unread}</div><div class="stat-label">Unread Notifications</div>${unread>0?'<div class="stat-change down">Unread</div>':'<div class="stat-change up">All caught up</div>'}</div></div>
+    <div class="stat-card"><div class="stat-icon green">✅</div><div><div class="stat-value">${resps.length}</div><div class="stat-label">My Responses</div></div></div>
+    <div class="stat-card"><div class="stat-icon gold">📬</div><div><div class="stat-value">${notifs.length}</div><div class="stat-label">Notifications</div></div></div>`;
+}
+
+// announcement cards
+let annHTML='';
+recentAnn.forEach(x=>{
+  const cat=Utils.getCategoryMeta(x.category);
+  const myR=AppState.getAnnouncementResponse(x.id);
+  const tot=Utils.totalResponses(x);
+  annHTML+=`<div class="ann-card ${Utils.getPriorityClass(x.priority)}" onclick="window.location.href='announcements.html#ann-${x.id}'">
+    <div class="ann-card-top">
+      <div class="ann-cat-icon" style="background:${cat.bg}">${cat.icon}</div>
+      <div class="ann-card-info">
+        <h3>${x.title}</h3>
+        <div class="ann-card-meta">
+          <span class="badge badge-${x.category}">${cat.icon} ${cat.label}</span>
+          <span>📅 ${Utils.formatDate(x.date)}</span>
+          <span>👁 ${x.views}</span>
+          ${myR?`<span class="badge badge-success">✓ Responded</span>`:''}
+        </div>
+      </div>
+    </div>
+    <div class="ann-card-body">${x.content}</div>
+    <div class="ann-card-footer">
+      <div class="response-pills">
+        <span class="response-pill ack">✓ ${x.responses.acknowledged}</span>
+        <span class="response-pill attend">🙋 ${x.responses.willAttend}</span>
+        <span class="response-pill unavail">✗ ${x.responses.notAvailable}</span>
+      </div>
+      <span style="font-size:.71rem;color:var(--ink-lt)">${tot} responses</span>
+    </div>
+  </div>`;
+});
+
+// monthly bars
+const md=a.monthlyData;
+const mx=Math.max(...md.map(m=>m.responses));
+const barsHTML=md.map(m=>`
+  <div class="bar-group">
+    <div class="bar-val">${m.responses}</div>
+    <div class="bar" style="height:${Math.round(m.responses/mx*130)}px;background:var(--forest-mid)"></div>
+    <div class="bar-label">${m.month}</div>
+  </div>`).join('');
+
+// activity
+const logsHTML=BarangayData.activityLogs.slice(-5).reverse().map(l=>`
+  <div class="report-row">
+    <div class="avatar avatar-sm" style="background:var(--mint);color:var(--forest-mid)">📝</div>
+    <div style="flex:1"><div style="font-size:.82rem;font-weight:600">${l.action}</div><div style="font-size:.73rem;color:var(--ink-lt)">${l.detail}</div></div>
+    <div style="font-size:.7rem;color:var(--ink-lt);white-space:nowrap">${Utils.formatDate(l.date)}</div>
+  </div>`).join('');
+
+// purok
+const purokHTML=a.purokEngagement.map(p=>`
+  <div style="margin-bottom:13px">
+    <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+      <span style="font-size:.8rem;font-weight:600">${p.purok}</span>
+      <span style="font-size:.76rem;color:var(--ink-lt)">${p.active}/${p.residents} — ${p.rate}%</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" style="width:${p.rate}%;background:${p.rate>75?'var(--ok)':p.rate>60?'var(--gold)':'var(--danger)'}"></div></div>
+  </div>`).join('');
+
+// quick actions
+const qa=isAdm
+  ?[{icon:'📢',label:'New Announcement',link:'announcements.html'},{icon:'🔔',label:'Send Alert',link:'alerts.html'},{icon:'👥',label:'Manage Users',link:'users.html'},{icon:'📊',label:'Analytics',link:'analytics.html'}]
+  :[{icon:'📢',label:'Announcements',link:'announcements.html'},{icon:'📬',label:'Notifications',link:'notifications.html'},{icon:'✅',label:'My Responses',link:'responses.html'},{icon:'💬',label:'Submit Feedback',link:'feedback.html'}];
+
+const qaHTML=qa.map(q=>`
+  <a href="${q.link}" style="text-decoration:none">
+    <div style="border:1px solid var(--border);border-radius:var(--r);padding:16px 12px;text-align:center;cursor:pointer;background:var(--cream);transition:var(--t)"
+         onmouseover="this.style.borderColor='var(--sage)';this.style.background='var(--mint)'"
+         onmouseout="this.style.borderColor='var(--border)';this.style.background='var(--cream)'">
+      <div style="font-size:1.5rem;margin-bottom:7px">${q.icon}</div>
+      <div style="font-size:.76rem;font-weight:600;color:var(--ink-mid)">${q.label}</div>
+    </div>
+  </a>`).join('');
+
+// resident recent activity
+const myActivityHTML=resps.length
+  ?resps.slice(-3).reverse().map(r=>{
+      const x=BarangayData.announcements.find(a=>a.id===r.announcementId);
+      const lbl={acknowledged:'Acknowledged',willAttend:'Will Attend',notAvailable:'Not Available',interested:'Interested'};
+      const col={acknowledged:'var(--info)',willAttend:'var(--ok)',notAvailable:'var(--danger)',interested:'var(--terra)'};
+      return `<div class="report-row">
+        <div style="width:8px;height:8px;border-radius:50%;background:${col[r.response]};flex-shrink:0"></div>
+        <div style="flex:1"><div style="font-size:.82rem;font-weight:600">${x?.title||'Announcement'}</div><div style="font-size:.72rem;color:var(--ink-lt)">${lbl[r.response]}</div></div>
+        <div style="font-size:.7rem;color:var(--ink-lt)">${Utils.formatDate(r.date)}</div>
+      </div>`;
+    }).join('')
+  :`<div class="empty-state" style="padding:18px"><div class="empty-icon">📝</div><p>No responses yet</p></div>`;
+
+document.getElementById('pageContent').innerHTML=`
+  <div class="page-header">
+    <div>
+      <h1>${greet}, ${user.name.split(' ')[0]}</h1>
+      <p>${roleMeta.icon} ${roleMeta.label} · ${new Date().toLocaleDateString('en-PH',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}</p>
+    </div>
+    ${isAdm?`<button class="btn btn-terra" onclick="window.location.href='announcements.html'">+ New Announcement</button>`:`<a href="notifications.html" class="btn btn-terra">${unread>0?`🔔 ${unread} Unread`:'📬 Notifications'}</a>`}
+  </div>
+
+  ${emergHTML}
+
+  <div class="stats-grid">${statsHTML}</div>
+
+  <div class="grid-2-1">
+    <div>
+      <div class="card mb-2">
+        <div class="card-header">
+          <h3>Recent Announcements</h3>
+          <a href="announcements.html" class="btn btn-ghost btn-sm">View all →</a>
+        </div>
+        <div class="card-body" style="padding:14px">
+          ${annHTML||'<div class="empty-state"><div class="empty-icon">📭</div><h3>No announcements</h3></div>'}
+        </div>
+      </div>
+      ${isAdm?`
+      <div class="card">
+        <div class="card-header"><h3>Monthly Response Trend</h3></div>
+        <div class="card-body">
+          <div class="bar-chart">${barsHTML}</div>
+        </div>
+      </div>`:`
+      <div class="card">
+        <div class="card-header"><h3>My Recent Activity</h3></div>
+        <div class="card-body">${myActivityHTML}</div>
+      </div>`}
+    </div>
+
+    <div>
+      <div class="card mb-2">
+        <div class="card-header"><h3>Quick Actions</h3></div>
+        <div class="card-body">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${qaHTML}</div>
+        </div>
+      </div>
+
+      ${isAdm?`
+      <div class="card mb-2">
+        <div class="card-header"><h3>Purok Engagement</h3><a href="analytics.html" class="btn btn-ghost btn-sm">Details →</a></div>
+        <div class="card-body">${purokHTML}</div>
+      </div>`:''}
+
+      <div class="card">
+        <div class="card-header"><h3>Recent Activity</h3></div>
+        <div class="card-body">${logsHTML}</div>
+      </div>
+    </div>
+  </div>
+`;
+</script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Barangay San Jose – Sign In</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="login-page">
+
+  <!-- LEFT -->
+  <div class="login-left">
+    <div class="login-branding">
+      <div class="login-seal">🏛️</div>
+      <h1>Barangay San Jose<br>Information System</h1>
+      <div class="login-divider"></div>
+      <p>Connecting officials and residents through transparent communication, real-time alerts, and community response tracking.</p>
+      <div class="login-stats">
+        <div>
+          <div class="login-stat-num">850+</div>
+          <div class="login-stat-label">Residents</div>
+        </div>
+        <div>
+          <div class="login-stat-num">47</div>
+          <div class="login-stat-label">Announcements</div>
+        </div>
+        <div>
+          <div class="login-stat-num">84%</div>
+          <div class="login-stat-label">Read Rate</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="login-right">
+    <div class="login-card">
+
+      <!-- LOGIN -->
+      <div id="loginForm">
+        <h2>Sign in</h2>
+        <p>Enter your credentials to access your account.</p>
+
+        <div id="loginError" class="alert-banner danger" style="display:none">
+          <span>⚠️</span><span id="loginErrorMsg"></span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Email address</label>
+          <input type="email" id="loginEmail" class="form-control" placeholder="you@example.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <div class="pass-wrap">
+            <input type="password" id="loginPassword" class="form-control" placeholder="••••••••">
+            <button class="eye-btn" onclick="togglePass('loginPassword',this)" type="button">👁</button>
+          </div>
+        </div>
+        <button class="btn btn-primary w-full btn-lg" onclick="doLogin()">Sign in →</button>
+        <div class="login-switch">No account yet? <a onclick="showRegister()">Register here</a></div>
+
+        <div class="quick-login">
+          <p>Demo accounts</p>
+          <div class="quick-btns">
+            <button class="quick-btn" onclick="quickLogin('captain@brgy.ph','captain123')">👑 Captain</button>
+            <button class="quick-btn" onclick="quickLogin('secretary@brgy.ph','sec123')">📋 Secretary</button>
+            <button class="quick-btn" onclick="quickLogin('staff@brgy.ph','staff123')">👷 Staff</button>
+            <button class="quick-btn" onclick="quickLogin('resident@brgy.ph','res123')">👤 Resident</button>
+            <button class="quick-btn" onclick="quickLogin('sk@brgy.ph','sk123')">🌟 SK</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- REGISTER -->
+      <div id="registerForm" style="display:none">
+        <h2>Create account</h2>
+        <p>Register as a Barangay San Jose resident.</p>
+
+        <div id="regError" class="alert-banner danger" style="display:none">
+          <span>⚠️</span><span id="regErrorMsg"></span>
+        </div>
+        <div id="regSuccess" class="alert-banner success" style="display:none">
+          <span>✅</span><span>Account created! Wait for admin verification before logging in.</span>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Full name *</label>
+            <input type="text" id="regName" class="form-control" placeholder="Juan Dela Cruz">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Phone *</label>
+            <input type="text" id="regPhone" class="form-control" placeholder="09XXXXXXXXX">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email address *</label>
+          <input type="email" id="regEmail" class="form-control" placeholder="you@example.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Home address *</label>
+          <input type="text" id="regAddress" class="form-control" placeholder="House No., Street, Purok">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Purok *</label>
+            <select id="regPurok" class="form-control">
+              <option value="">Select purok</option>
+              <option>Purok 1</option><option>Purok 2</option>
+              <option>Purok 3</option><option>Purok 4</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password *</label>
+            <div class="pass-wrap">
+              <input type="password" id="regPassword" class="form-control" placeholder="Min. 6 chars">
+              <button class="eye-btn" onclick="togglePass('regPassword',this)" type="button">👁</button>
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-primary w-full btn-lg" onclick="doRegister()">Create account →</button>
+        <div class="login-switch">Already have an account? <a onclick="showLogin()">Sign in</a></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+<script src="js/data.js"></script>
+<script>
+  if (AppState.loadSession()) window.location.href = "dashboard.html";
+
+  function togglePass(id, btn) {
+    const i = document.getElementById(id);
+    i.type = i.type === 'password' ? 'text' : 'password';
+    btn.textContent = i.type === 'password' ? '👁' : '🙈';
+  }
+  function showRegister() { document.getElementById('loginForm').style.display='none'; document.getElementById('registerForm').style.display='block'; }
+  function showLogin()    { document.getElementById('registerForm').style.display='none'; document.getElementById('loginForm').style.display='block'; }
+  function quickLogin(e,p){ document.getElementById('loginEmail').value=e; document.getElementById('loginPassword').value=p; doLogin(); }
+
+  function doLogin() {
+    const email = document.getElementById('loginEmail').value.trim();
+    const pass  = document.getElementById('loginPassword').value;
+    const errEl = document.getElementById('loginError');
+    const errMsg= document.getElementById('loginErrorMsg');
+    if (!email||!pass){ errMsg.textContent='Fill in all fields.'; errEl.style.display='flex'; return; }
+    const r = AppState.login(email,pass);
+    if (r.success) {
+      if (!r.user.verified){ errMsg.textContent='Account pending admin verification.'; errEl.style.display='flex'; return; }
+      window.location.href='dashboard.html';
+    } else { errMsg.textContent=r.error; errEl.style.display='flex'; }
+  }
+
+  function doRegister() {
+    const name=document.getElementById('regName').value.trim(), phone=document.getElementById('regPhone').value.trim(),
+          email=document.getElementById('regEmail').value.trim(), address=document.getElementById('regAddress').value.trim(),
+          purok=document.getElementById('regPurok').value, pass=document.getElementById('regPassword').value;
+    const errEl=document.getElementById('regError'), errMsg=document.getElementById('regErrorMsg'), succEl=document.getElementById('regSuccess');
+    errEl.style.display='none'; succEl.style.display='none';
+    if (!name||!phone||!email||!address||!purok||!pass){ errMsg.textContent='Fill in all required fields.'; errEl.style.display='flex'; return; }
+    if (pass.length<6){ errMsg.textContent='Password must be at least 6 characters.'; errEl.style.display='flex'; return; }
+    const r=AppState.registerUser({name,phone,email,address,purok,password:pass});
+    if (r.success){ succEl.style.display='flex'; ['regName','regPhone','regEmail','regAddress','regPassword'].forEach(id=>document.getElementById(id).value=''); document.getElementById('regPurok').value=''; }
+    else { errMsg.textContent=r.error; errEl.style.display='flex'; }
+  }
+
+  document.addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
+</script>
+</body>
+</html>

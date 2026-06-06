@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Management – Barangay San Jose</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebarMount"></div>
+  <div class="main-content">
+    <div id="topbarMount"></div>
+    <div class="page-content">
+
+      <div class="page-header">
+        <div><h1>👥 User Management</h1><p>Manage residents, officials, and account verifications</p></div>
+        <button class="btn btn-primary" onclick="openModal('addUserModal')">+ Add User</button>
+      </div>
+
+      <!-- STATS -->
+      <div class="stats-grid" id="userStats"></div>
+
+      <!-- FILTERS -->
+      <div class="search-bar">
+        <div class="search-input-wrap" style="flex:1">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="searchInput" class="form-control" placeholder="Search by name or email..." oninput="renderUsers()">
+        </div>
+        <select id="filterRole" class="form-control filter-select" onchange="renderUsers()">
+          <option value="">All Roles</option>
+          <option value="captain">👑 Captain</option>
+          <option value="secretary">📋 Secretary</option>
+          <option value="staff">👷 Staff</option>
+          <option value="resident">👤 Resident</option>
+          <option value="sk">🌟 SK Official</option>
+        </select>
+        <select id="filterStatus" class="form-control filter-select" onchange="renderUsers()">
+          <option value="">All Status</option>
+          <option value="active">Active</option>
+          <option value="pending">Pending</option>
+        </select>
+        <select id="filterPurok" class="form-control filter-select" onchange="renderUsers()">
+          <option value="">All Puroks</option>
+          <option>Purok 1</option><option>Purok 2</option>
+          <option>Purok 3</option><option>Purok 4</option>
+          <option>Admin</option>
+        </select>
+      </div>
+
+      <!-- PENDING VERIFICATIONS BANNER -->
+      <div id="pendingBanner"></div>
+
+      <!-- TABS -->
+      <div class="tabs" id="userTabs">
+        <button class="tab active" data-tab="tab-all-users" onclick="switchTab('userTabs','tab-all-users');currentUserTab='all';renderUsers()">All Users</button>
+        <button class="tab" data-tab="tab-pending" onclick="switchTab('userTabs','tab-pending');currentUserTab='pending';renderUsers()">
+          Pending Verification <span id="pendingCount" class="nav-badge" style="margin-left:6px;background:var(--warn);color:var(--forest)"></span>
+        </button>
+        <button class="tab" data-tab="tab-officials" onclick="switchTab('userTabs','tab-officials');currentUserTab='officials';renderUsers()">Officials</button>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 id="userTableTitle">All Users</h3>
+          <span id="userCount" style="font-size:.78rem;color:var(--ink-lt)"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Resident</th>
+                <th>Role</th>
+                <th>Purok</th>
+                <th>Contact</th>
+                <th>Status</th>
+                <th>Joined</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="userTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- VIEW/EDIT USER MODAL -->
+<div class="modal-overlay" id="viewUserModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>👤 User Profile</h2>
+      <button class="modal-close" onclick="closeModal('viewUserModal')">✕</button>
+    </div>
+    <div class="modal-body" id="viewUserBody"></div>
+    <div class="modal-footer" id="viewUserFooter"></div>
+  </div>
+</div>
+
+<!-- ADD USER MODAL -->
+<div class="modal-overlay" id="addUserModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>➕ Add New User</h2>
+      <button class="modal-close" onclick="closeModal('addUserModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Full Name *</label>
+          <input type="text" id="addName" class="form-control" placeholder="Juan Dela Cruz">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Phone *</label>
+          <input type="text" id="addPhone" class="form-control" placeholder="09XXXXXXXXX">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email *</label>
+        <input type="email" id="addEmail" class="form-control" placeholder="email@example.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Address *</label>
+        <input type="text" id="addAddress" class="form-control" placeholder="House No., Street">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Role *</label>
+          <select id="addRole" class="form-control">
+            <option value="resident">👤 Resident</option>
+            <option value="sk">🌟 SK Official</option>
+            <option value="staff">👷 Staff</option>
+            <option value="secretary">📋 Secretary</option>
+            <option value="captain">👑 Captain</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Purok *</label>
+          <select id="addPurok" class="form-control">
+            <option value="Purok 1">Purok 1</option>
+            <option value="Purok 2">Purok 2</option>
+            <option value="Purok 3">Purok 3</option>
+            <option value="Purok 4">Purok 4</option>
+            <option value="Admin">Admin</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Temporary Password *</label>
+        <input type="text" id="addPassword" class="form-control" placeholder="Set initial password" value="brgy2025">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('addUserModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="addUser()">Add & Verify User</button>
+    </div>
+  </div>
+</div>
+
+<!-- ROLE ASSIGNMENT MODAL -->
+<div class="modal-overlay" id="roleModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>🎭 Assign Role</h2>
+      <button class="modal-close" onclick="closeModal('roleModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="roleUserId">
+      <p style="font-size:.84rem;color:var(--ink-lt);margin-bottom:16px" id="roleUserName"></p>
+      <div id="roleOptions"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('roleModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveRole()">Save Role</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+injectLayout('users','User Management','Residents & officials');
+if (!AppState.isAdmin()) window.location.href = 'dashboard.html';
+
+let currentUserTab = 'all';
+let selectedRole = '';
+
+function renderStats() {
+  const users = BarangayData.users;
+  const pending = users.filter(u => !u.verified).length;
+  const residents = users.filter(u => u.role === 'resident').length;
+  const officials = users.filter(u => ['captain','secretary','staff'].includes(u.role)).length;
+  const sk = users.filter(u => u.role === 'sk').length;
+
+  document.getElementById('userStats').innerHTML = `
+    <div class="stat-card"><div class="stat-icon blue">👥</div><div><div class="stat-value">${users.length}</div><div class="stat-label">Total Users</div></div></div>
+    <div class="stat-card"><div class="stat-icon green">👤</div><div><div class="stat-value">${residents}</div><div class="stat-label">Residents</div></div></div>
+    <div class="stat-card"><div class="stat-icon orange">👑</div><div><div class="stat-value">${officials}</div><div class="stat-label">Officials</div></div></div>
+    <div class="stat-card"><div class="stat-icon purple">🌟</div><div><div class="stat-value">${sk}</div><div class="stat-label">SK Officials</div></div></div>
+    <div class="stat-card"><div class="stat-icon red">⏳</div><div><div class="stat-value">${pending}</div><div class="stat-label">Pending Verification</div>${pending > 0 ? '<div class="stat-change down">Needs action</div>' : ''}</div></div>`;
+
+  const pendingEl = document.getElementById('pendingBanner');
+  const countEl = document.getElementById('pendingCount');
+  countEl.textContent = pending;
+  countEl.style.display = pending > 0 ? 'inline' : 'none';
+
+  if (pending > 0) {
+    pendingEl.innerHTML = `<div class="alert-banner warning mb-2">
+      ⚠️ <strong>${pending} account(s) are pending verification.</strong> Review and verify new residents to grant them access.
+      <button class="btn btn-warning btn-sm" style="margin-left:auto;white-space:nowrap" onclick="currentUserTab='pending';switchTab('userTabs','tab-pending');renderUsers()">Review Now →</button>
+    </div>`;
+  } else {
+    pendingEl.innerHTML = '';
+  }
+}
+
+function getFiltered() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const role = document.getElementById('filterRole').value;
+  const st = document.getElementById('filterStatus').value;
+  const purok = document.getElementById('filterPurok').value;
+  let users = [...BarangayData.users];
+
+  if (currentUserTab === 'pending') users = users.filter(u => !u.verified);
+  else if (currentUserTab === 'officials') users = users.filter(u => ['captain','secretary','staff','sk'].includes(u.role));
+
+  if (q) users = users.filter(u => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q));
+  if (role) users = users.filter(u => u.role === role);
+  if (st === 'active') users = users.filter(u => u.verified);
+  if (st === 'pending') users = users.filter(u => !u.verified);
+  if (purok) users = users.filter(u => u.purok === purok);
+  return users;
+}
+
+function renderUsers() {
+  const users = getFiltered();
+  const tbody = document.getElementById('userTableBody');
+  document.getElementById('userCount').textContent = `${users.length} users`;
+
+  if (!users.length) {
+    tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">👥</div><h3>No users found</h3></div></td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = users.map(u => {
+    const role = Utils.getRoleMeta(u.role);
+    const isCurrentUser = u.id === AppState.currentUser.id;
+    return `<tr>
+      <td>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="avatar avatar-sm" style="background:${role.color}22;color:${role.color}">${u.avatar}</div>
+          <div>
+            <div style="font-weight:700;font-size:.88rem">${u.name}${isCurrentUser?' <span style="font-size:.7rem;color:var(--forest-mid)">(You)</span>':''}</div>
+            <div style="font-size:.75rem;color:var(--ink-lt)">${u.email}</div>
+          </div>
+        </div>
+      </td>
+      <td>
+        <span style="padding:3px 10px;border-radius:20px;background:${role.color}22;color:${role.color};font-size:.75rem;font-weight:700">
+          ${role.icon} ${role.label}
+        </span>
+      </td>
+      <td style="font-size:.84rem">${u.purok}</td>
+      <td style="font-size:.78rem;color:var(--ink-lt)">${u.phone}</td>
+      <td>
+        ${u.verified
+          ? `<span class="status-badge status-active">Active</span>`
+          : `<span class="status-badge status-pending">Pending</span>`}
+      </td>
+      <td style="font-size:.78rem;color:var(--ink-lt)">${Utils.formatDate(u.joinDate)}</td>
+      <td>
+        <div style="display:flex;gap:5px;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" onclick="viewUser(${u.id})">👁️ View</button>
+          ${!u.verified ? `<button class="btn btn-success btn-sm" onclick="verifyUser(${u.id})">✅ Verify</button>` : ''}
+          ${!isCurrentUser ? `<button class="btn btn-outline btn-sm" onclick="openRoleModal(${u.id})">🎭 Role</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteUser(${u.id})">🗑️</button>` : ''}
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function viewUser(id) {
+  const u = BarangayData.users.find(x => x.id === id);
+  if (!u) return;
+  const role = Utils.getRoleMeta(u.role);
+  const userResps = BarangayData.responses.filter(r => r.userId === id);
+  const userNotifs = BarangayData.notifications.filter(n => n.userId === id);
+  const userFeedback = BarangayData.feedback.filter(f => f.userId === id);
+
+  document.getElementById('viewUserBody').innerHTML = `
+    <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;padding:16px;background:var(--sand);border-radius:var(--r)">
+      <div class="avatar avatar-lg" style="background:${role.color}22;color:${role.color}">${u.avatar}</div>
+      <div style="flex:1">
+        <h3 style="font-size:1.1rem;font-weight:800">${u.name}</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+          <span style="padding:3px 10px;border-radius:20px;background:${role.color}22;color:${role.color};font-size:.75rem;font-weight:700">${role.icon} ${role.label}</span>
+          <span class="status-badge ${u.verified?'status-active':'status-pending'}">${u.verified?'Verified':'Pending'}</span>
+          <span style="font-size:.78rem;color:var(--ink-lt)">${u.purok}</span>
+        </div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div>
+        <div style="font-size:.78rem;font-weight:700;color:var(--ink-lt);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px">Contact Info</div>
+        <div class="report-row"><span style="font-size:.8rem;color:var(--ink-lt)">📧 Email</span><span style="font-size:.84rem;font-weight:600">${u.email}</span></div>
+        <div class="report-row"><span style="font-size:.8rem;color:var(--ink-lt)">📱 Phone</span><span style="font-size:.84rem;font-weight:600">${u.phone}</span></div>
+        <div class="report-row"><span style="font-size:.8rem;color:var(--ink-lt)">🏠 Address</span><span style="font-size:.84rem;font-weight:600">${u.address}</span></div>
+        <div class="report-row"><span style="font-size:.8rem;color:var(--ink-lt)">📅 Joined</span><span style="font-size:.84rem;font-weight:600">${Utils.formatDate(u.joinDate)}</span></div>
+      </div>
+      <div>
+        <div style="font-size:.78rem;font-weight:700;color:var(--ink-lt);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px">Activity Summary</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div style="padding:12px;background:var(--mint);border-radius:8px;text-align:center"><div style="font-size:1.2rem;font-weight:800;color:var(--forest-mid)">${userResps.length}</div><div style="font-size:.7rem;color:var(--ink-lt);font-weight:600">RESPONSES</div></div>
+          <div style="padding:12px;background:var(--ok-lt);border-radius:8px;text-align:center"><div style="font-size:1.2rem;font-weight:800;color:var(--ok)">${userResps.filter(r=>r.response==='willAttend').length}</div><div style="font-size:.7rem;color:var(--ink-lt);font-weight:600">ATTENDED</div></div>
+          <div style="padding:12px;background:var(--info-lt);border-radius:8px;text-align:center"><div style="font-size:1.2rem;font-weight:800;color:var(--info)">${userNotifs.length}</div><div style="font-size:.7rem;color:var(--ink-lt);font-weight:600">NOTIFICATIONS</div></div>
+          <div style="padding:12px;background:var(--purple-lt);border-radius:8px;text-align:center"><div style="font-size:1.2rem;font-weight:800;color:var(--purple)">${userFeedback.length}</div><div style="font-size:.7rem;color:var(--ink-lt);font-weight:600">FEEDBACK</div></div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('viewUserFooter').innerHTML = `
+    <button class="btn btn-ghost" onclick="closeModal('viewUserModal')">Close</button>
+    ${!u.verified ? `<button class="btn btn-success" onclick="verifyUser(${id});closeModal('viewUserModal')">✅ Verify Account</button>` : ''}
+    <button class="btn btn-outline" onclick="closeModal('viewUserModal');openRoleModal(${id})">🎭 Change Role</button>
+    ${u.id !== AppState.currentUser.id ? `<button class="btn btn-danger" onclick="deleteUser(${id});closeModal('viewUserModal')">🗑️ Delete</button>` : ''}
+  `;
+  openModal('viewUserModal');
+}
+
+function verifyUser(id) {
+  const u = BarangayData.users.find(x => x.id === id);
+  if (!u) return;
+  u.verified = true;
+  u.status = 'active';
+  BarangayData.notifications.push({
+    id: Date.now(), userId: id, title: '✅ Account Verified!',
+    message: 'Your Barangay San Jose account has been verified. You can now access all features.',
+    type: 'system', read: false, priority: 'medium', date: new Date().toLocaleString()
+  });
+  renderStats();
+  renderUsers();
+  showToast(`${u.name}'s account has been verified!`, 'success');
+}
+
+function openRoleModal(id) {
+  const u = BarangayData.users.find(x => x.id === id);
+  if (!u) return;
+  document.getElementById('roleUserId').value = id;
+  document.getElementById('roleUserName').textContent = `Assigning role for: ${u.name}`;
+  selectedRole = u.role;
+  document.getElementById('roleOptions').innerHTML = BarangayData.roles.map(r => `
+    <div style="display:flex;align-items:center;gap:12px;padding:12px;border:2px solid ${selectedRole===r.id?r.color:'var(--border)'};border-radius:var(--r-sm);margin-bottom:8px;cursor:pointer;transition:var(--t);background:${selectedRole===r.id?r.color+'18':''}" 
+         id="role-opt-${r.id}"
+         onclick="selectRoleOpt('${r.id}','${r.color}')">
+      <div style="width:36px;height:36px;border-radius:9px;background:${r.color}22;display:flex;align-items:center;justify-content:center;font-size:1rem">${r.icon}</div>
+      <div style="flex:1"><div style="font-weight:700;font-size:.88rem">${r.label}</div><div style="font-size:.75rem;color:var(--ink-lt)">${r.permissions.join(', ')}</div></div>
+      ${selectedRole===r.id ? `<span style="color:${r.color};font-size:1.1rem">✓</span>` : ''}
+    </div>`).join('');
+  openModal('roleModal');
+}
+
+function selectRoleOpt(roleId, color) {
+  selectedRole = roleId;
+  document.querySelectorAll('[id^="role-opt-"]').forEach(el => {
+    el.style.borderColor = 'var(--border)'; el.style.background = '';
+    el.innerHTML = el.innerHTML.replace(/<span style="color.*?<\/span>/,'');
+  });
+  const el = document.getElementById(`role-opt-${roleId}`);
+  if (el) {
+    el.style.borderColor = color; el.style.background = color+'18';
+    el.innerHTML += `<span style="color:${color};font-size:1.1rem">✓</span>`;
+  }
+}
+
+function saveRole() {
+  const id = parseInt(document.getElementById('roleUserId').value);
+  const u = BarangayData.users.find(x => x.id === id);
+  if (!u || !selectedRole) return;
+  const oldRole = u.role;
+  u.role = selectedRole;
+  closeModal('roleModal');
+  renderUsers();
+  showToast(`Role updated: ${Utils.getRoleMeta(oldRole).label} → ${Utils.getRoleMeta(selectedRole).label}`, 'success');
+}
+
+function addUser() {
+  const name = document.getElementById('addName').value.trim();
+  const phone = document.getElementById('addPhone').value.trim();
+  const email = document.getElementById('addEmail').value.trim();
+  const address = document.getElementById('addAddress').value.trim();
+  const role = document.getElementById('addRole').value;
+  const purok = document.getElementById('addPurok').value;
+  const password = document.getElementById('addPassword').value;
+  if (!name || !email || !password) { showToast('Name, email, and password are required.', 'danger'); return; }
+  const exists = BarangayData.users.find(u => u.email === email);
+  if (exists) { showToast('Email already registered.', 'danger'); return; }
+  BarangayData.users.push({
+    id: Date.now(), name, email, password, role, purok,
+    avatar: name.split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase(),
+    status: 'active', verified: true, phone, address, joinDate: new Date().toISOString().split('T')[0]
+  });
+  closeModal('addUserModal');
+  ['addName','addPhone','addEmail','addAddress','addPassword'].forEach(id => document.getElementById(id).value = '');
+  renderStats(); renderUsers();
+  showToast(`${name} added and verified!`, 'success');
+}
+
+function deleteUser(id) {
+  const u = BarangayData.users.find(x => x.id === id);
+  confirmAction(`Delete user "${u?.name}"? This cannot be undone.`, () => {
+    const idx = BarangayData.users.findIndex(x => x.id === id);
+    if (idx >= 0) BarangayData.users.splice(idx, 1);
+    renderStats(); renderUsers();
+    showToast('User deleted.', 'danger');
+  });
+}
+
+renderStats();
+renderUsers();
+</script>
+</body>
+</html>

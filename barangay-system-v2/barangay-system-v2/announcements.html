@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Announcements – Barangay San Jose</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebarMount"></div>
+  <div class="main-content">
+    <div id="topbarMount"></div>
+    <div class="page-content">
+
+      <div class="page-header">
+        <div><h1>📢 Announcements</h1><p>Manage and view barangay announcements</p></div>
+        <div class="admin-only" style="display:none">
+          <button class="btn btn-primary" onclick="openCreateModal()">+ New Announcement</button>
+        </div>
+      </div>
+
+      <!-- FILTERS -->
+      <div class="search-bar">
+        <div class="search-input-wrap" style="flex:1;min-width:200px">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="searchInput" class="form-control" placeholder="Search announcements..." oninput="renderAnnouncements()">
+        </div>
+        <select id="filterCategory" class="form-control filter-select" onchange="renderAnnouncements()">
+          <option value="">All Categories</option>
+          <option value="emergency">🚨 Emergency</option>
+          <option value="health">🏥 Health</option>
+          <option value="education">📚 Education</option>
+          <option value="livelihood">💼 Livelihood</option>
+          <option value="events">🎉 Events</option>
+          <option value="general">📢 General</option>
+        </select>
+        <select id="filterStatus" class="form-control filter-select" onchange="renderAnnouncements()">
+          <option value="">All Status</option>
+          <option value="published">Published</option>
+          <option value="draft">Draft</option>
+          <option value="scheduled">Scheduled</option>
+          <option value="archived">Archived</option>
+        </select>
+      </div>
+
+      <!-- TABS -->
+      <div class="tabs" id="annTabs">
+        <button class="tab active" data-tab="tab-all" onclick="switchTab('annTabs','tab-all');currentTab='all';renderAnnouncements()">All</button>
+        <button class="tab" data-tab="tab-active" onclick="switchTab('annTabs','tab-active');currentTab='active';renderAnnouncements()">Active</button>
+        <button class="tab admin-only" style="display:none" data-tab="tab-draft" onclick="switchTab('annTabs','tab-draft');currentTab='draft';renderAnnouncements()">Drafts</button>
+        <button class="tab admin-only" style="display:none" data-tab="tab-scheduled" onclick="switchTab('annTabs','tab-scheduled');currentTab='scheduled';renderAnnouncements()">Scheduled</button>
+        <button class="tab" data-tab="tab-archived" onclick="switchTab('annTabs','tab-archived');currentTab='archived';renderAnnouncements()">Archived</button>
+      </div>
+
+      <div id="annList"></div>
+
+    </div>
+  </div>
+</div>
+
+<!-- VIEW MODAL -->
+<div class="modal-overlay" id="viewModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h2 id="viewTitle">Announcement</h2>
+      <button class="modal-close" onclick="closeModal('viewModal')">✕</button>
+    </div>
+    <div class="modal-body" id="viewBody"></div>
+  </div>
+</div>
+
+<!-- CREATE/EDIT MODAL -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h2 id="editModalTitle">New Announcement</h2>
+      <button class="modal-close" onclick="closeModal('editModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editId">
+      <div class="form-group">
+        <label class="form-label">Title *</label>
+        <input type="text" id="editTitle" class="form-control" placeholder="Announcement title...">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Content *</label>
+        <textarea id="editContent" class="form-control" rows="5" placeholder="Write the full announcement here..."></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Category *</label>
+          <select id="editCategory" class="form-control">
+            <option value="general">📢 General</option>
+            <option value="emergency">🚨 Emergency</option>
+            <option value="health">🏥 Health</option>
+            <option value="education">📚 Education</option>
+            <option value="livelihood">💼 Livelihood</option>
+            <option value="events">🎉 Events</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Priority Level *</label>
+          <select id="editPriority" class="form-control">
+            <option value="low">🔵 Low</option>
+            <option value="medium">🟡 Medium</option>
+            <option value="high">🟠 High</option>
+            <option value="critical">🔴 Critical</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Target Recipients</label>
+          <select id="editTargetRoles" class="form-control">
+            <option value="all">All Residents</option>
+            <option value="resident">Residents Only</option>
+            <option value="captain,secretary,staff">Officials Only</option>
+            <option value="sk">SK Members</option>
+            <option value="senior">Senior Citizens</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Target Purok</label>
+          <select id="editTargetPurok" class="form-control">
+            <option value="all">All Puroks</option>
+            <option value="Purok 1">Purok 1 Only</option>
+            <option value="Purok 2">Purok 2 Only</option>
+            <option value="Purok 3">Purok 3 Only</option>
+            <option value="Purok 4">Purok 4 Only</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Expiry Date</label>
+          <input type="date" id="editExpiry" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Scheduled Publish Date</label>
+          <input type="date" id="editScheduled" class="form-control">
+          <div class="form-hint">Leave blank to publish immediately</div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('editModal')">Cancel</button>
+      <button class="btn btn-ghost" onclick="saveAnnouncement('draft')">Save as Draft</button>
+      <button class="btn btn-primary" onclick="saveAnnouncement('published')">Publish Now</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+injectLayout('announcements','Announcements','Community information board');
+
+let currentTab = 'all';
+let editingId = null;
+
+function getFiltered() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const cat = document.getElementById('filterCategory').value;
+  const st = document.getElementById('filterStatus').value;
+  const isAdmin = AppState.isAdmin();
+
+  let items = BarangayData.announcements.filter(a => {
+    if (!isAdmin && a.status === 'draft') return false;
+    if (!isAdmin && a.status === 'scheduled') return false;
+    if (currentTab === 'active') return a.status === 'published' && !a.archived;
+    if (currentTab === 'draft') return a.status === 'draft';
+    if (currentTab === 'scheduled') return a.status === 'scheduled';
+    if (currentTab === 'archived') return a.archived || a.status === 'archived';
+    return true;
+  });
+  if (q) items = items.filter(a => a.title.toLowerCase().includes(q) || a.content.toLowerCase().includes(q));
+  if (cat) items = items.filter(a => a.category === cat);
+  if (st) items = items.filter(a => a.status === st);
+  return items;
+}
+
+function renderAnnouncements() {
+  const items = getFiltered();
+  const isAdmin = AppState.isAdmin();
+  const list = document.getElementById('annList');
+  if (!items.length) {
+    list.innerHTML = `<div class="empty-state"><div class="empty-icon">📭</div><h3>No announcements found</h3><p>Try adjusting your filters.</p></div>`;
+    return;
+  }
+  list.innerHTML = items.map(a => {
+    const cat = Utils.getCategoryMeta(a.category);
+    const myResp = AppState.getAnnouncementResponse(a.id);
+    const totalResp = Utils.totalResponses(a);
+    const adminBtns = isAdmin ? `
+      <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openEditModal(${a.id})">✏️ Edit</button>
+      <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();archiveAnn(${a.id})">${a.archived?'📤 Unarchive':'📦 Archive'}</button>
+      <button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deleteAnn(${a.id})">🗑️</button>` : '';
+    return `<div class="ann-card ${Utils.getPriorityClass(a.priority)}" onclick="openViewModal(${a.id})" id="ann-${a.id}">
+      <div class="ann-card-top">
+        <div class="ann-cat-icon" style="background:${cat.bg}">${cat.icon}</div>
+        <div class="ann-card-info">
+          <h3>${a.title}</h3>
+          <div class="ann-card-meta">
+            <span class="badge badge-${a.category}">${cat.icon} ${cat.label}</span>
+            <span class="status-badge status-${a.archived?'archived':a.status}">${a.archived?'Archived':a.status}</span>
+            <span style="font-size:.72rem;color:var(--ink-lt)">Priority: <strong>${a.priority.toUpperCase()}</strong></span>
+            <span>📅 ${Utils.formatDate(a.date)}</span>
+            <span>👁️ ${a.views} views</span>
+            ${myResp ? `<span class="badge badge-success">✓ Responded</span>` : ''}
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0">${adminBtns}</div>
+      </div>
+      <div class="ann-card-body">${a.content}</div>
+      <div class="ann-card-footer">
+        <div class="response-pills">
+          <span class="response-pill ack">✓ ${a.responses.acknowledged} Acknowledged</span>
+          <span class="response-pill attend">🙋 ${a.responses.willAttend} Will Attend</span>
+          <span class="response-pill unavail">✗ ${a.responses.notAvailable} Not Available</span>
+          <span class="response-pill interested">⭐ ${a.responses.interested} Interested</span>
+        </div>
+        <span style="font-size:.75rem;color:var(--ink-lt)">${totalResp} responses • By ${a.authorName}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openViewModal(id) {
+  const a = BarangayData.announcements.find(x => x.id === id);
+  if (!a) return;
+  a.views++;
+  const cat = Utils.getCategoryMeta(a.category);
+  const myResp = AppState.getAnnouncementResponse(id);
+  const isAdmin = AppState.isAdmin();
+
+  // Response buttons
+  const respTypes = [
+    { key:'acknowledged', icon:'✅', label:'Acknowledged', cls:'ack' },
+    { key:'willAttend',   icon:'🙋', label:'Will Attend',  cls:'attend' },
+    { key:'notAvailable', icon:'❌', label:'Not Available', cls:'unavail' },
+    { key:'interested',   icon:'⭐', label:'Interested',   cls:'interested' },
+  ];
+  const respBtns = respTypes.map(r =>
+    `<div class="resp-btn ${r.cls} ${myResp?.response===r.key?'selected':''}" onclick="submitResponse(${id},'${r.key}',this)">
+      <span class="resp-icon">${r.icon}</span>${r.label}<br>
+      <span style="font-size:.7rem;opacity:.7">${a.responses[r.key]} responses</span>
+    </div>`
+  ).join('');
+
+  // Response analytics
+  const totalResp = Utils.totalResponses(a);
+  let progressHTML = '';
+  if (totalResp > 0) {
+    const items = [
+      { key:'acknowledged', label:'Acknowledged', color:'var(--info)' },
+      { key:'willAttend', label:'Will Attend', color:'var(--ok)' },
+      { key:'notAvailable', label:'Not Available', color:'var(--danger)' },
+      { key:'interested', label:'Interested', color:'var(--terra)' },
+    ];
+    items.forEach(item => {
+      const pct = Math.round((a.responses[item.key] / totalResp) * 100);
+      progressHTML += `<div style="margin-bottom:10px">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+          <span style="font-size:.8rem;font-weight:600">${item.label}</span>
+          <span style="font-size:.78rem;color:var(--ink-lt)">${a.responses[item.key]} (${pct}%)</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${item.color}"></div></div>
+      </div>`;
+    });
+  }
+
+  document.getElementById('viewTitle').textContent = a.title;
+  document.getElementById('viewBody').innerHTML = `
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:center">
+      <span class="badge badge-${a.category}">${cat.icon} ${cat.label}</span>
+      <span class="status-badge status-${a.archived?'archived':a.status}">${a.status}</span>
+      <span style="font-size:.78rem;color:var(--ink-lt)">Priority: <strong>${a.priority.toUpperCase()}</strong></span>
+      <span style="font-size:.78rem;color:var(--ink-lt)">By ${a.authorName} • ${Utils.formatDate(a.date)}</span>
+      <span style="font-size:.78rem;color:var(--ink-lt)">👁️ ${a.views} views</span>
+      ${a.expiresAt ? `<span style="font-size:.78rem;color:var(--ink-lt)">⏰ Expires: ${Utils.formatDate(a.expiresAt)}</span>` : ''}
+    </div>
+
+    <div style="background:var(--sand);border-radius:var(--r-sm);padding:16px;margin-bottom:20px;line-height:1.8;font-size:.92rem">
+      ${a.content}
+    </div>
+
+    ${!isAdmin ? `
+    <div style="border:1px solid var(--border);border-radius:var(--r);padding:18px;margin-bottom:16px">
+      <h4 style="font-weight:700;margin-bottom:12px;font-size:.9rem">How do you respond to this announcement?</h4>
+      <div class="response-actions">${respBtns}</div>
+      <div style="margin-top:12px" id="commentSection" ${myResp?'':'style="display:none"'}>
+        <input type="text" id="respComment" class="form-control" placeholder="Add a comment (optional)..." value="${myResp?.comment||''}">
+      </div>
+    </div>` : ''}
+
+    ${totalResp > 0 ? `
+    <div style="border:1px solid var(--border);border-radius:var(--r);padding:18px">
+      <h4 style="font-weight:700;margin-bottom:14px;font-size:.9rem">📊 Community Response Analytics</h4>
+      <div style="display:flex;gap:24px;margin-bottom:16px;flex-wrap:wrap">
+        <div><div style="font-size:1.4rem;font-weight:800;color:var(--ink)">${a.views}</div><div style="font-size:.72rem;color:var(--ink-lt);font-weight:600">VIEWED</div></div>
+        <div><div style="font-size:1.4rem;font-weight:800;color:var(--ink)">${totalResp}</div><div style="font-size:.72rem;color:var(--ink-lt);font-weight:600">RESPONDED</div></div>
+        <div><div style="font-size:1.4rem;font-weight:800;color:var(--ok)">${a.responses.willAttend}</div><div style="font-size:.72rem;color:var(--ink-lt);font-weight:600">ATTENDING</div></div>
+        <div><div style="font-size:1.4rem;font-weight:800;color:var(--ink)">${Math.round((totalResp/Math.max(a.views,1))*100)}%</div><div style="font-size:.72rem;color:var(--ink-lt);font-weight:600">RESPONSE RATE</div></div>
+      </div>
+      ${progressHTML}
+    </div>` : ''}
+  `;
+  openModal('viewModal');
+}
+
+function submitResponse(annId, respType, btnEl) {
+  document.querySelectorAll('.resp-btn').forEach(b => b.classList.remove('selected'));
+  btnEl.classList.add('selected');
+  document.getElementById('commentSection').style.display = 'block';
+  const comment = document.getElementById('respComment')?.value || '';
+  AppState.submitResponse(annId, respType, comment);
+  showToast(`Response recorded: ${respType.replace(/([A-Z])/g,' $1')}`, 'success');
+  renderAnnouncements();
+}
+
+function openCreateModal() {
+  editingId = null;
+  document.getElementById('editModalTitle').textContent = 'New Announcement';
+  document.getElementById('editId').value = '';
+  ['editTitle','editContent','editExpiry','editScheduled'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('editCategory').value = 'general';
+  document.getElementById('editPriority').value = 'medium';
+  openModal('editModal');
+}
+
+function openEditModal(id) {
+  const a = BarangayData.announcements.find(x => x.id === id);
+  if (!a) return;
+  editingId = id;
+  document.getElementById('editModalTitle').textContent = 'Edit Announcement';
+  document.getElementById('editId').value = id;
+  document.getElementById('editTitle').value = a.title;
+  document.getElementById('editContent').value = a.content;
+  document.getElementById('editCategory').value = a.category;
+  document.getElementById('editPriority').value = a.priority;
+  document.getElementById('editExpiry').value = a.expiresAt || '';
+  document.getElementById('editScheduled').value = a.scheduledDate || '';
+  openModal('editModal');
+}
+
+function saveAnnouncement(status) {
+  const title = document.getElementById('editTitle').value.trim();
+  const content = document.getElementById('editContent').value.trim();
+  if (!title || !content) { showToast('Title and content are required.', 'danger'); return; }
+
+  const data = {
+    title, content,
+    category: document.getElementById('editCategory').value,
+    priority: document.getElementById('editPriority').value,
+    expiresAt: document.getElementById('editExpiry').value,
+    scheduledDate: document.getElementById('editScheduled').value || null,
+    status: document.getElementById('editScheduled').value ? 'scheduled' : status,
+    authorName: AppState.currentUser.name,
+    author: AppState.currentUser.id,
+    date: new Date().toISOString().split('T')[0],
+    views: 0, responses: { acknowledged:0, willAttend:0, notAvailable:0, interested:0 }, archived: false,
+    targetRoles: ['all'], targetPurok: ['all'],
+  };
+
+  if (editingId) {
+    const idx = BarangayData.announcements.findIndex(a => a.id === editingId);
+    if (idx >= 0) Object.assign(BarangayData.announcements[idx], data);
+    showToast('Announcement updated!', 'success');
+  } else {
+    BarangayData.announcements.unshift({ id: Date.now(), ...data });
+    showToast('Announcement published!', 'success');
+  }
+  closeModal('editModal');
+  renderAnnouncements();
+}
+
+function archiveAnn(id) {
+  const a = BarangayData.announcements.find(x => x.id === id);
+  if (!a) return;
+  a.archived = !a.archived;
+  showToast(a.archived ? 'Announcement archived.' : 'Announcement unarchived.', 'info');
+  renderAnnouncements();
+}
+
+function deleteAnn(id) {
+  confirmAction('Delete this announcement? This cannot be undone.', () => {
+    const idx = BarangayData.announcements.findIndex(a => a.id === id);
+    if (idx >= 0) BarangayData.announcements.splice(idx, 1);
+    showToast('Announcement deleted.', 'danger');
+    renderAnnouncements();
+  });
+}
+
+renderAnnouncements();
+
+// Hash-based navigation
+if (location.hash) {
+  const el = document.querySelector(location.hash);
+  if (el) { setTimeout(() => { el.scrollIntoView({ behavior:'smooth' }); el.click(); }, 300); }
+}
+</script>
+</body>
+</html>

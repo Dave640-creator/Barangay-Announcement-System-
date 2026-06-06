@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notifications – Barangay San Jose</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebarMount"></div>
+  <div class="main-content">
+    <div id="topbarMount"></div>
+    <div class="page-content">
+      <div class="page-header">
+        <div><h1>📬 Notifications</h1><p>Stay updated with barangay alerts and announcements</p></div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-ghost" onclick="markAllRead()">✓ Mark All Read</button>
+          <button class="btn btn-ghost btn-sm" onclick="clearAll()">🗑️ Clear All</button>
+        </div>
+      </div>
+
+      <!-- SUMMARY CARDS -->
+      <div class="stats-grid" id="notifStats"></div>
+
+      <!-- FILTERS -->
+      <div class="search-bar">
+        <div class="search-input-wrap" style="flex:1">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="searchInput" class="form-control" placeholder="Search notifications..." oninput="renderNotifs()">
+        </div>
+        <select id="filterType" class="form-control filter-select" onchange="renderNotifs()">
+          <option value="">All Types</option>
+          <option value="announcement">📢 Announcement</option>
+          <option value="emergency">🚨 Emergency</option>
+          <option value="health">🏥 Health</option>
+          <option value="event">🎉 Event</option>
+          <option value="system">⚙️ System</option>
+        </select>
+        <select id="filterRead" class="form-control filter-select" onchange="renderNotifs()">
+          <option value="">All</option>
+          <option value="unread">Unread Only</option>
+          <option value="read">Read Only</option>
+        </select>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>Notification Center</h3>
+          <span id="notifCount" style="font-size:.78rem;color:var(--ink-lt)"></span>
+        </div>
+        <div class="card-body" id="notifList"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+injectLayout('notifications','Notifications','Your alert center');
+
+const typeIcons = { announcement:'📢', emergency:'🚨', health:'🏥', event:'🎉', livelihood:'💼', system:'⚙️' };
+const typeBg = { announcement:'var(--mint)', emergency:'var(--danger-lt)', health:'var(--ok-lt)', event:'var(--purple-lt)', livelihood:'var(--terra-lt)', system:'var(--sand)' };
+const priorityColors = { critical:'var(--danger)', high:'var(--warn)', medium:'var(--info)', low:'var(--border)' };
+
+function getFiltered() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const type = document.getElementById('filterType').value;
+  const read = document.getElementById('filterRead').value;
+  let notifs = AppState.getUserNotifications();
+  if (q) notifs = notifs.filter(n => n.title.toLowerCase().includes(q) || n.message.toLowerCase().includes(q));
+  if (type) notifs = notifs.filter(n => n.type === type);
+  if (read === 'unread') notifs = notifs.filter(n => !n.read);
+  if (read === 'read') notifs = notifs.filter(n => n.read);
+  return notifs.sort((a,b) => new Date(b.date) - new Date(a.date));
+}
+
+function renderStats() {
+  const all = AppState.getUserNotifications();
+  const unread = all.filter(n => !n.read).length;
+  const critical = all.filter(n => n.priority === 'critical').length;
+  const today = all.filter(n => new Date(n.date).toDateString() === new Date().toDateString()).length;
+  document.getElementById('notifStats').innerHTML = `
+    <div class="stat-card"><div class="stat-icon red">🔔</div><div><div class="stat-value">${unread}</div><div class="stat-label">Unread</div></div></div>
+    <div class="stat-card"><div class="stat-icon blue">📬</div><div><div class="stat-value">${all.length}</div><div class="stat-label">Total Received</div></div></div>
+    <div class="stat-card"><div class="stat-icon orange">🚨</div><div><div class="stat-value">${critical}</div><div class="stat-label">Critical Alerts</div></div></div>
+    <div class="stat-card"><div class="stat-icon green">📅</div><div><div class="stat-value">${today}</div><div class="stat-label">Today</div></div></div>
+  `;
+}
+
+function renderNotifs() {
+  const notifs = getFiltered();
+  const listEl = document.getElementById('notifList');
+  const countEl = document.getElementById('notifCount');
+  countEl.textContent = `${notifs.length} notifications`;
+
+  if (!notifs.length) {
+    listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">📭</div><h3>No notifications</h3><p>You're all caught up!</p></div>`;
+    return;
+  }
+
+  listEl.innerHTML = notifs.map(n => `
+    <div class="notif-item${n.read?'':' unread'}" id="notif-${n.id}">
+      <div class="notif-dot-wrap">
+        ${!n.read ? `<div style="width:8px;height:8px;border-radius:50%;background:var(--forest-mid)"></div>` : ''}
+      </div>
+      <div class="notif-icon" style="background:${typeBg[n.type]||'var(--sand)'}">
+        ${typeIcons[n.type]||'📢'}
+      </div>
+      <div class="notif-content">
+        <h4>${n.title}</h4>
+        <p>${n.message}</p>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:5px">
+          <span class="notif-time">📅 ${n.date}</span>
+          <span style="display:inline-flex;align-items:center;gap:4px">
+            <span class="priority-dot ${n.priority}"></span>
+            <span style="font-size:.7rem;font-weight:600;text-transform:capitalize;color:${priorityColors[n.priority]||'var(--ink-lt)'}">${n.priority}</span>
+          </span>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
+        ${!n.read ? `<button class="btn btn-ghost btn-sm" onclick="markRead(${n.id})">✓ Mark Read</button>` : `<span style="font-size:.72rem;color:var(--border)">✓ Read</span>`}
+        ${n.announcementId ? `<button class="btn btn-outline btn-sm" onclick="window.location.href='announcements.html#ann-${n.announcementId}'">View →</button>` : ''}
+        <button class="btn btn-ghost btn-sm" onclick="deleteNotif(${n.id})" style="color:var(--danger)">🗑️</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function markRead(id) {
+  const n = BarangayData.notifications.find(x => x.id === id);
+  if (n) { n.read = true; renderNotifs(); renderStats(); buildTopbar('Notifications','Your alert center'); }
+}
+
+function markAllRead() {
+  AppState.getUserNotifications().forEach(n => n.read = true);
+  renderNotifs(); renderStats();
+  showToast('All notifications marked as read.', 'success');
+}
+
+function deleteNotif(id) {
+  const idx = BarangayData.notifications.findIndex(n => n.id === id);
+  if (idx >= 0) BarangayData.notifications.splice(idx, 1);
+  renderNotifs(); renderStats();
+  showToast('Notification removed.', 'info');
+}
+
+function clearAll() {
+  confirmAction('Clear all notifications?', () => {
+    const userNotifs = AppState.getUserNotifications().map(n => n.id);
+    userNotifs.forEach(id => {
+      const idx = BarangayData.notifications.findIndex(n => n.id === id);
+      if (idx >= 0) BarangayData.notifications.splice(idx, 1);
+    });
+    renderNotifs(); renderStats();
+    showToast('All notifications cleared.', 'info');
+  });
+}
+
+renderStats();
+renderNotifs();
+</script>
+</body>
+</html>

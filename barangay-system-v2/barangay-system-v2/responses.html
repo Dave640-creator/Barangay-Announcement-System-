@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Community Responses – Barangay San Jose</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebarMount"></div>
+  <div class="main-content">
+    <div id="topbarMount"></div>
+    <div class="page-content">
+
+      <div class="page-header">
+        <div><h1>✅ Community Responses</h1><p id="pageSubtitle">Track participation and engagement</p></div>
+      </div>
+
+      <!-- STATS -->
+      <div class="stats-grid" id="responseStats"></div>
+
+      <!-- TABS -->
+      <div class="tabs" id="respTabs">
+        <button class="tab active" data-tab="tab-my" onclick="switchTab('respTabs','tab-my');renderMyResponses()">My Responses</button>
+        <button class="tab admin-only" data-tab="tab-all" style="display:none" onclick="switchTab('respTabs','tab-all');renderAllResponses()">All Responses</button>
+        <button class="tab admin-only" data-tab="tab-tracking" style="display:none" onclick="switchTab('respTabs','tab-tracking');renderTracking()">Participation Tracking</button>
+      </div>
+
+      <div class="tab-content active" id="tab-my">
+        <div id="myResponseContent"></div>
+      </div>
+      <div class="tab-content" id="tab-all">
+        <div id="allResponseContent"></div>
+      </div>
+      <div class="tab-content" id="tab-tracking">
+        <div id="trackingContent"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+injectLayout('responses','Community Responses','Participation tracking');
+
+const user = AppState.currentUser;
+const isAdmin = AppState.isAdmin();
+
+if (!isAdmin) {
+  document.getElementById('pageSubtitle').textContent = 'Your announcement responses and participation history';
+}
+
+const respLabels = { acknowledged:'Acknowledged ✓', willAttend:'Will Attend 🙋', notAvailable:'Not Available ✗', interested:'Interested ⭐' };
+const respColors = { acknowledged:'var(--info)', willAttend:'var(--ok)', notAvailable:'var(--danger)', interested:'var(--terra)' };
+const respBg = { acknowledged:'var(--info-lt)', willAttend:'var(--ok-lt)', notAvailable:'var(--danger-lt)', interested:'var(--terra-lt)' };
+
+function renderStats() {
+  const myResp = AppState.getUserResponses();
+  const myAttend = myResp.filter(r => r.response === 'willAttend').length;
+  const myAck = myResp.filter(r => r.response === 'acknowledged').length;
+  const allResp = BarangayData.responses;
+  const totalAttend = allResp.filter(r => r.response === 'willAttend').length;
+
+  if (isAdmin) {
+    document.getElementById('responseStats').innerHTML = `
+      <div class="stat-card"><div class="stat-icon blue">📊</div><div><div class="stat-value">${allResp.length}</div><div class="stat-label">Total Responses</div></div></div>
+      <div class="stat-card"><div class="stat-icon green">🙋</div><div><div class="stat-value">${totalAttend}</div><div class="stat-label">Will Attend</div></div></div>
+      <div class="stat-card"><div class="stat-icon orange">⭐</div><div><div class="stat-value">${allResp.filter(r=>r.response==='interested').length}</div><div class="stat-label">Interested</div></div></div>
+      <div class="stat-card"><div class="stat-icon red">✗</div><div><div class="stat-value">${allResp.filter(r=>r.response==='notAvailable').length}</div><div class="stat-label">Not Available</div></div></div>`;
+  } else {
+    document.getElementById('responseStats').innerHTML = `
+      <div class="stat-card"><div class="stat-icon blue">📝</div><div><div class="stat-value">${myResp.length}</div><div class="stat-label">My Responses</div></div></div>
+      <div class="stat-card"><div class="stat-icon green">🙋</div><div><div class="stat-value">${myAttend}</div><div class="stat-label">Events Attending</div></div></div>
+      <div class="stat-card"><div class="stat-icon blue">✓</div><div><div class="stat-value">${myAck}</div><div class="stat-label">Acknowledged</div></div></div>
+      <div class="stat-card"><div class="stat-icon orange">⭐</div><div><div class="stat-value">${myResp.filter(r=>r.response==='interested').length}</div><div class="stat-label">Interested</div></div></div>`;
+  }
+}
+
+function renderMyResponses() {
+  const myResp = AppState.getUserResponses();
+  const el = document.getElementById('myResponseContent');
+
+  if (!myResp.length) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">📝</div><h3>No responses yet</h3>
+      <p>Go to <a href="announcements.html">Announcements</a> to start responding to community activities.</p></div>`;
+    return;
+  }
+
+  // Group by response type
+  const grouped = { willAttend:[], acknowledged:[], interested:[], notAvailable:[] };
+  myResp.forEach(r => { if (grouped[r.response]) grouped[r.response].push(r); });
+
+  let html = '';
+
+  // Summary chart
+  html += `<div class="card mb-2"><div class="card-header"><h3>📊 My Participation Summary</h3></div>
+    <div class="card-body">
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
+        ${Object.entries(grouped).map(([key, items]) => `
+          <div style="text-align:center;padding:16px;background:${respBg[key]};border-radius:var(--r-sm)">
+            <div style="font-size:1.8rem;font-weight:800;color:${respColors[key]}">${items.length}</div>
+            <div style="font-size:.75rem;font-weight:700;color:${respColors[key]};margin-top:4px">${respLabels[key].split(' ').slice(-1)[0]}</div>
+          </div>`).join('')}
+      </div>
+    </div>
+  </div>`;
+
+  // Response list
+  html += `<div class="card"><div class="card-header"><h3>📋 Response History</h3></div><div class="card-body">`;
+  html += myResp.map(r => {
+    const ann = BarangayData.announcements.find(a => a.id === r.announcementId);
+    const cat = ann ? Utils.getCategoryMeta(ann.category) : { icon:'📢', bg:'var(--sand)' };
+    return `<div style="display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--sand)">
+      <div style="width:42px;height:42px;border-radius:10px;background:${cat.bg};display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0">${cat.icon}</div>
+      <div style="flex:1">
+        <div style="font-weight:700;font-size:.9rem">${ann?.title || 'Deleted Announcement'}</div>
+        <div style="font-size:.75rem;color:var(--ink-lt);margin-top:2px">${Utils.formatDate(r.date)}</div>
+        ${r.comment ? `<div style="font-size:.78rem;color:var(--ink-lt);margin-top:4px;font-style:italic">"${r.comment}"</div>` : ''}
+      </div>
+      <div>
+        <span style="padding:5px 12px;border-radius:20px;background:${respBg[r.response]};color:${respColors[r.response]};font-size:.78rem;font-weight:700">${respLabels[r.response]}</span>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="window.location.href='announcements.html#ann-${r.announcementId}'">View →</button>
+    </div>`;
+  }).join('');
+  html += `</div></div>`;
+  el.innerHTML = html;
+}
+
+function renderAllResponses() {
+  if (!isAdmin) return;
+  const el = document.getElementById('allResponseContent');
+  const allResp = BarangayData.responses;
+
+  let html = `<div class="card"><div class="card-header"><h3>👥 All Community Responses</h3>
+    <span style="font-size:.78rem;color:var(--ink-lt)">${allResp.length} total responses</span></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Resident</th><th>Announcement</th><th>Response</th><th>Comment</th><th>Date</th></tr></thead>
+      <tbody>
+        ${allResp.map(r => {
+          const u = BarangayData.users.find(x => x.id === r.userId);
+          const ann = BarangayData.announcements.find(a => a.id === r.announcementId);
+          return `<tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:8px">
+                <div class="avatar avatar-sm" style="background:var(--mint);color:var(--forest-mid)">${u?.avatar||'?'}</div>
+                <span style="font-weight:600">${u?.name||'Unknown'}</span>
+              </div>
+            </td>
+            <td style="max-width:200px"><div style="font-size:.84rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${ann?.title||'N/A'}</div></td>
+            <td><span style="padding:4px 10px;border-radius:20px;background:${respBg[r.response]};color:${respColors[r.response]};font-size:.75rem;font-weight:700">${respLabels[r.response]}</span></td>
+            <td style="font-size:.8rem;color:var(--ink-lt);font-style:italic">${r.comment||'—'}</td>
+            <td style="font-size:.78rem;color:var(--ink-lt);white-space:nowrap">${Utils.formatDate(r.date)}</td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table></div></div>`;
+  el.innerHTML = html;
+}
+
+function renderTracking() {
+  if (!isAdmin) return;
+  const el = document.getElementById('trackingContent');
+  const announcements = BarangayData.announcements.filter(a => a.status === 'published');
+
+  let html = `<div style="display:flex;flex-direction:column;gap:16px">`;
+  announcements.forEach(a => {
+    const cat = Utils.getCategoryMeta(a.category);
+    const totalResp = Utils.totalResponses(a);
+    const engageRate = a.views > 0 ? Math.round((totalResp / a.views) * 100) : 0;
+    const attendRate = a.views > 0 ? Math.round((a.responses.willAttend / a.views) * 100) : 0;
+
+    html += `<div class="card">
+      <div class="card-header">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="width:36px;height:36px;border-radius:9px;background:${cat.bg};display:flex;align-items:center;justify-content:center">${cat.icon}</div>
+          <div>
+            <div style="font-weight:700;font-size:.92rem">${a.title}</div>
+            <div style="font-size:.75rem;color:var(--ink-lt)">${Utils.formatDate(a.date)} • By ${a.authorName}</div>
+          </div>
+        </div>
+        <span class="badge badge-${a.category}">${cat.label}</span>
+      </div>
+      <div class="card-body">
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-bottom:16px;text-align:center">
+          <div style="padding:12px;background:var(--sand);border-radius:8px"><div style="font-size:1.3rem;font-weight:800;color:var(--ink)">${a.views}</div><div style="font-size:.7rem;color:var(--ink-lt);font-weight:600">VIEWS</div></div>
+          <div style="padding:12px;background:var(--info-lt);border-radius:8px"><div style="font-size:1.3rem;font-weight:800;color:var(--info)">${a.responses.acknowledged}</div><div style="font-size:.7rem;color:var(--info);font-weight:600">ACK'D</div></div>
+          <div style="padding:12px;background:var(--ok-lt);border-radius:8px"><div style="font-size:1.3rem;font-weight:800;color:var(--ok)">${a.responses.willAttend}</div><div style="font-size:.7rem;color:var(--ok);font-weight:600">ATTENDING</div></div>
+          <div style="padding:12px;background:var(--danger-lt);border-radius:8px"><div style="font-size:1.3rem;font-weight:800;color:var(--danger)">${a.responses.notAvailable}</div><div style="font-size:.7rem;color:var(--danger);font-weight:600">NOT AVAIL</div></div>
+          <div style="padding:12px;background:var(--terra-lt);border-radius:8px"><div style="font-size:1.3rem;font-weight:800;color:var(--warn)">${a.responses.interested}</div><div style="font-size:.7rem;color:var(--warn);font-weight:600">INTERESTED</div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+          <div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:5px;font-size:.8rem">
+              <span style="font-weight:600">Engagement Rate</span><span style="color:${engageRate>=70?'var(--ok)':'var(--warn)'}"><strong>${engageRate}%</strong></span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${engageRate}%;background:${engageRate>=70?'var(--ok)':engageRate>=50?'var(--warn)':'var(--danger)'}"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:5px;font-size:.8rem">
+              <span style="font-weight:600">Attendance Rate</span><span style="color:var(--ok)"><strong>${attendRate}%</strong></span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${attendRate}%;background:var(--ok)"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+renderStats();
+renderMyResponses();
+</script>
+</body>
+</html>

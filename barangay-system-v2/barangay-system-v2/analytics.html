@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analytics – Barangay San Jose</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebarMount"></div>
+  <div class="main-content">
+    <div id="topbarMount"></div>
+    <div class="page-content">
+
+      <div class="page-header">
+        <div><h1>📊 Analytics & Monitoring</h1><p>Real-time community engagement insights</p></div>
+        <div style="display:flex;gap:8px">
+          <select class="form-control" style="width:auto" id="periodFilter" onchange="refreshCharts()">
+            <option value="6">Last 6 Months</option>
+            <option value="3">Last 3 Months</option>
+            <option value="12">Last 12 Months</option>
+          </select>
+          <button class="btn btn-primary" onclick="window.location.href='reports.html'">📄 Generate Report</button>
+        </div>
+      </div>
+
+      <!-- TOP STATS -->
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-icon blue">👥</div><div><div class="stat-value" id="statResidents">850</div><div class="stat-label">Total Residents</div><div class="stat-change up">↑ 612 active</div></div></div>
+        <div class="stat-card"><div class="stat-icon orange">📢</div><div><div class="stat-value" id="statAnn">47</div><div class="stat-label">Announcements Sent</div><div class="stat-change up">↑ 7 this month</div></div></div>
+        <div class="stat-card"><div class="stat-icon green">📊</div><div><div class="stat-value" id="statReadRate">84.2%</div><div class="stat-label">Avg Read Rate</div><div class="stat-change up">↑ 2.1% vs last period</div></div></div>
+        <div class="stat-card"><div class="stat-icon purple">✅</div><div><div class="stat-value" id="statParticipation">62.5%</div><div class="stat-label">Participation Rate</div><div class="stat-change up">↑ Improving</div></div></div>
+        <div class="stat-card"><div class="stat-icon teal">📬</div><div><div class="stat-value" id="statNotifs">3,820</div><div class="stat-label">Notifications Sent</div></div></div>
+        <div class="stat-card"><div class="stat-icon red">💬</div><div><div class="stat-value" id="statFeedback">4</div><div class="stat-label">Pending Feedback</div><div class="stat-change down">Needs attention</div></div></div>
+      </div>
+
+      <!-- CHARTS ROW 1 -->
+      <div class="grid-2 mb-2">
+        <!-- Monthly Responses Trend -->
+        <div class="card">
+          <div class="card-header"><h3>📈 Monthly Response Trend</h3><span style="font-size:.75rem;color:var(--ink-lt)">Announcements + Responses</span></div>
+          <div class="card-body" id="monthlyChart"></div>
+        </div>
+
+        <!-- Category Distribution -->
+        <div class="card">
+          <div class="card-header"><h3>🗂️ Announcement Categories</h3></div>
+          <div class="card-body" id="categoryChart"></div>
+        </div>
+      </div>
+
+      <!-- CHARTS ROW 2 -->
+      <div class="grid-2 mb-2">
+        <!-- Purok Engagement -->
+        <div class="card">
+          <div class="card-header"><h3>🗺️ Purok Engagement Rate</h3></div>
+          <div class="card-body" id="purokChart"></div>
+        </div>
+
+        <!-- Response Type Breakdown -->
+        <div class="card">
+          <div class="card-header"><h3>✅ Response Type Breakdown</h3></div>
+          <div class="card-body" id="responseTypeChart"></div>
+        </div>
+      </div>
+
+      <!-- ANNOUNCEMENT PERFORMANCE TABLE -->
+      <div class="card">
+        <div class="card-header"><h3>📋 Announcement Performance</h3>
+          <span style="font-size:.75rem;color:var(--ink-lt)">Sorted by engagement</span>
+        </div>
+        <div class="table-wrap">
+          <table id="annPerfTable">
+            <thead><tr>
+              <th>Announcement</th><th>Category</th><th>Views</th>
+              <th>Responses</th><th>Attending</th><th>Read Rate</th><th>Engage Rate</th>
+            </tr></thead>
+            <tbody id="annPerfBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+injectLayout('analytics','Analytics','Community engagement insights');
+if (!AppState.isAdmin()) window.location.href = 'dashboard.html';
+
+const a = BarangayData.analytics;
+
+function buildMonthlyChart() {
+  const period = parseInt(document.getElementById('periodFilter').value);
+  const data = a.monthlyData.slice(-period);
+  const maxResp = Math.max(...data.map(m => m.responses));
+  const maxAnn = Math.max(...data.map(m => m.announcements));
+
+  document.getElementById('monthlyChart').innerHTML = `
+    <div style="display:flex;align-items:flex-end;gap:14px;height:160px;padding:0 4px" id="monthBars">
+      ${data.map(m => `
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px">
+          <div style="width:100%;display:flex;gap:3px;align-items:flex-end;height:140px">
+            <div style="flex:1;background:var(--forest-mid);border-radius:4px 4px 0 0;height:${Math.round(m.responses/maxResp*130)}px;opacity:.85;cursor:pointer" 
+                 title="${m.responses} responses"></div>
+            <div style="flex:1;background:var(--terra);border-radius:4px 4px 0 0;height:${Math.round(m.announcements/maxAnn*60)}px;cursor:pointer"
+                 title="${m.announcements} announcements"></div>
+          </div>
+          <span style="font-size:.68rem;color:var(--ink-lt);font-weight:700">${m.month}</span>
+        </div>`).join('')}
+    </div>
+    <div style="display:flex;gap:16px;margin-top:10px">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--forest-mid)"></div>Responses</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--terra)"></div>Announcements</div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px">
+      <div style="text-align:center;padding:10px;background:var(--sand);border-radius:8px">
+        <div style="font-size:1.1rem;font-weight:800">${data.reduce((s,m)=>s+m.responses,0)}</div>
+        <div style="font-size:.72rem;color:var(--ink-lt);font-weight:600">TOTAL RESPONSES</div>
+      </div>
+      <div style="text-align:center;padding:10px;background:var(--sand);border-radius:8px">
+        <div style="font-size:1.1rem;font-weight:800">${Math.round(data.reduce((s,m)=>s+m.readRate,0)/data.length)}%</div>
+        <div style="font-size:.72rem;color:var(--ink-lt);font-weight:600">AVG READ RATE</div>
+      </div>
+      <div style="text-align:center;padding:10px;background:var(--sand);border-radius:8px">
+        <div style="font-size:1.1rem;font-weight:800">${data.reduce((s,m)=>s+m.announcements,0)}</div>
+        <div style="font-size:.72rem;color:var(--ink-lt);font-weight:600">TOTAL ANNOUNCEMENTS</div>
+      </div>
+    </div>`;
+}
+
+function buildCategoryChart() {
+  const cats = a.categoryDistribution;
+  const total = cats.reduce((s,c) => s+c.count, 0);
+  let cumulAngle = 0;
+  const size = 160;
+  const cx = size/2, cy = size/2, r = 65, innerR = 38;
+
+  let paths = '';
+  cats.forEach(c => {
+    const angle = (c.count / total) * 360;
+    const startRad = (cumulAngle - 90) * Math.PI / 180;
+    const endRad = (cumulAngle + angle - 90) * Math.PI / 180;
+    const x1 = cx + r * Math.cos(startRad), y1 = cy + r * Math.sin(startRad);
+    const x2 = cx + r * Math.cos(endRad), y2 = cy + r * Math.sin(endRad);
+    const ix1 = cx + innerR * Math.cos(startRad), iy1 = cy + innerR * Math.sin(startRad);
+    const ix2 = cx + innerR * Math.cos(endRad), iy2 = cy + innerR * Math.sin(endRad);
+    const la = angle > 180 ? 1 : 0;
+    paths += `<path d="M ${ix1} ${iy1} L ${x1} ${y1} A ${r} ${r} 0 ${la} 1 ${x2} ${y2} L ${ix2} ${iy2} A ${innerR} ${innerR} 0 ${la} 0 ${ix1} ${iy1}" fill="${c.color}" opacity=".88" style="cursor:pointer" title="${c.category}: ${c.count}"/>`;
+    cumulAngle += angle;
+  });
+
+  document.getElementById('categoryChart').innerHTML = `
+    <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">
+      <div style="position:relative">
+        <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${paths}
+          <circle cx="${cx}" cy="${cy}" r="${innerR}" fill="white"/>
+          <text x="${cx}" y="${cy-6}" text-anchor="middle" font-size="18" font-weight="800" fill="var(--ink)">${total}</text>
+          <text x="${cx}" y="${cy+12}" text-anchor="middle" font-size="8" fill="var(--ink-lt)" font-weight="600">TOTAL</text>
+        </svg>
+      </div>
+      <div style="flex:1">
+        ${cats.map(c => `
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <div style="width:12px;height:12px;border-radius:3px;background:${c.color}"></div>
+              <span style="font-size:.82rem;font-weight:600">${c.category}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <div style="width:80px"><div class="progress-bar"><div class="progress-fill" style="width:${Math.round(c.count/total*100)}%;background:${c.color}"></div></div></div>
+              <span style="font-size:.78rem;font-weight:700;width:20px;text-align:right">${c.count}</span>
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>`;
+}
+
+function buildPurokChart() {
+  document.getElementById('purokChart').innerHTML = a.purokEngagement.map(p => `
+    <div style="margin-bottom:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <div>
+          <span style="font-weight:700;font-size:.88rem">${p.purok}</span>
+          <span style="font-size:.75rem;color:var(--ink-lt);margin-left:8px">${p.residents} residents</span>
+        </div>
+        <div style="text-align:right">
+          <span style="font-size:.88rem;font-weight:800;color:${p.rate>=75?'var(--ok)':p.rate>=60?'var(--warn)':'var(--danger)'}">${p.rate}%</span>
+          <span style="font-size:.72rem;color:var(--ink-lt);display:block">${p.active} active</span>
+        </div>
+      </div>
+      <div class="progress-bar" style="height:10px">
+        <div class="progress-fill" style="width:${p.rate}%;background:${p.rate>=75?'var(--ok)':p.rate>=60?'var(--warn)':'var(--danger)'}"></div>
+      </div>
+    </div>`).join('');
+}
+
+function buildResponseTypeChart() {
+  const allResp = BarangayData.responses;
+  const total = allResp.length;
+  const types = [
+    { key:'acknowledged', label:'Acknowledged', color:'var(--info)', icon:'✅' },
+    { key:'willAttend', label:'Will Attend', color:'var(--ok)', icon:'🙋' },
+    { key:'notAvailable', label:'Not Available', color:'var(--danger)', icon:'❌' },
+    { key:'interested', label:'Interested', color:'var(--terra)', icon:'⭐' },
+  ];
+  document.getElementById('responseTypeChart').innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
+      ${types.map(t => {
+        const count = allResp.filter(r => r.response === t.key).length;
+        const pct = total > 0 ? Math.round(count/total*100) : 0;
+        return `<div style="padding:14px;background:var(--sand);border-radius:var(--r-sm);border:1px solid var(--border)">
+          <div style="font-size:1.2rem;margin-bottom:4px">${t.icon}</div>
+          <div style="font-size:1.2rem;font-weight:800;color:${t.color}">${count}</div>
+          <div style="font-size:.75rem;font-weight:700;color:var(--ink-lt)">${t.label}</div>
+          <div style="font-size:.7rem;color:var(--ink-lt)">${pct}% of total</div>
+        </div>`;
+      }).join('')}
+    </div>
+    <div style="padding:14px;background:var(--mint);border-radius:var(--r-sm);text-align:center">
+      <div style="font-size:1.5rem;font-weight:800;color:var(--forest-mid)">${total}</div>
+      <div style="font-size:.78rem;font-weight:700;color:var(--ink-lt)">TOTAL COMMUNITY RESPONSES</div>
+    </div>`;
+}
+
+function buildAnnPerfTable() {
+  const anns = BarangayData.announcements.filter(a => a.status === 'published');
+  anns.sort((a,b) => Utils.totalResponses(b) - Utils.totalResponses(a));
+  document.getElementById('annPerfBody').innerHTML = anns.map(a => {
+    const cat = Utils.getCategoryMeta(a.category);
+    const totalResp = Utils.totalResponses(a);
+    const readRate = a.views > 0 ? Math.round(totalResp/a.views*100) : 0;
+    const engageRate = a.views > 0 ? Math.round(a.responses.willAttend/a.views*100) : 0;
+    return `<tr>
+      <td><div style="font-weight:600;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${a.title}</div></td>
+      <td><span class="badge badge-${a.category}">${cat.icon} ${cat.label}</span></td>
+      <td><strong>${a.views}</strong></td>
+      <td><strong>${totalResp}</strong></td>
+      <td style="color:var(--ok);font-weight:700">${a.responses.willAttend}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="width:60px"><div class="progress-bar"><div class="progress-fill" style="width:${readRate}%;background:${readRate>=70?'var(--ok)':'var(--warn)'}"></div></div></div>
+          <span style="font-size:.8rem;font-weight:700;color:${readRate>=70?'var(--ok)':'var(--warn)'}">${readRate}%</span>
+        </div>
+      </td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="width:60px"><div class="progress-bar"><div class="progress-fill" style="width:${engageRate}%;background:var(--info)"></div></div></div>
+          <span style="font-size:.8rem;font-weight:700;color:var(--info)">${engageRate}%</span>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function refreshCharts() {
+  buildMonthlyChart();
+}
+
+buildMonthlyChart();
+buildCategoryChart();
+buildPurokChart();
+buildResponseTypeChart();
+buildAnnPerfTable();
+</script>
+</body>
+</html>
